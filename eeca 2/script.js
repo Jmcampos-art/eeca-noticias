@@ -131,44 +131,13 @@ function initializeShell() {
   const yearEl = $('#currentYear');
   if (yearEl) yearEl.textContent = new Date().getFullYear();
   
-  const savedTheme = localStorage.getItem('eeca-theme');
-  // O portal inicia em modo claro; a preferência escura só é aplicada quando escolhida pelo usuário.
-  document.documentElement.dataset.theme = savedTheme === 'dark' ? 'dark' : 'light';
-  
-  const themeToggle = $('#themeToggle');
-  if (themeToggle) {
-    themeToggle.textContent = document.documentElement.dataset.theme === 'dark' ? '☀' : '☾';
-    themeToggle.addEventListener('click', () => {
-      const dark = document.documentElement.dataset.theme !== 'dark';
-      document.documentElement.dataset.theme = dark ? 'dark' : 'light';
-      localStorage.setItem('eeca-theme', dark ? 'dark' : 'light');
-      themeToggle.textContent = dark ? '☀' : '☾';
-    });
-  }
-
-  const menuButton = $('#menuButton');
-  if (menuButton) {
-    menuButton.addEventListener('click', () => {
-      const menu = $('#mobileNav');
-      menu.hidden = !menu.hidden;
-      menuButton.setAttribute('aria-expanded', String(!menu.hidden));
-    });
-    $$('#mobileNav a').forEach(link => link.addEventListener('click', () => { $('#mobileNav').hidden = true; menuButton.setAttribute('aria-expanded', 'false'); }));
-  }
-
-  $$('[data-open]').forEach(button => button.addEventListener('click', () => openDialog(button.dataset.open)));
-  $$('.dialog').forEach(dialog => {
-    $('[data-close]', dialog)?.addEventListener('click', () => closeDialog(dialog));
-    dialog.addEventListener('click', event => { if (event.target === dialog) closeDialog(dialog); });
-  });
+  // Tema, menu e diálogos são controlados pelo shell independente no HTML.
 
   $$('textarea[maxlength]').forEach(area => area.addEventListener('input', () => { const output = document.querySelector(`[data-count="${area.name}"]`); if (output) output.value = area.value.length; }));
 
   const searchEl = $('#newsSearch');
   if (searchEl) searchEl.addEventListener('input', renderNews);
 
-  const loginBtn = $('#loginButton');
-  if (loginBtn) loginBtn.addEventListener('click', () => ADMIN_ROLES.has(state.role) ? openAdmin() : openDialog('loginDialog'));
   
   const logoutBtn = $('#logoutButton');
   if (logoutBtn) logoutBtn.addEventListener('click', logoutAdmin);
@@ -303,10 +272,31 @@ async function logoutAdmin() {
 }
 
 // --- NOTÍCIAS (CARREGAMENTO E RENDERIZAÇÃO) ---
+async function loadNewsFromRest() {
+  try {
+    const response = await fetch(`${firebaseConfig.databaseURL}/noticias.json`, { cache: 'no-store' });
+    if (!response.ok) throw new Error(`Firebase REST HTTP ${response.status}`);
+    const value = await response.json();
+    state.news = Object.entries(value || {}).map(([id, item]) => ({ id, ...item }))
+      .sort((a, b) => timestamp(b.data) - timestamp(a.data));
+    localStorage.setItem('eeca-news-cache-v1', JSON.stringify(state.news));
+    const count = $('#newsCount');
+    if (count) count.textContent = String(state.news.length);
+    const grid = $('#newsGrid');
+    if (grid) grid.setAttribute('aria-busy', 'false');
+    const notice = $('#connectionNotice');
+    if (notice) notice.hidden = true;
+    renderNews();
+    return true;
+  } catch (error) {
+    console.error('[EECA] Fallback REST das notícias falhou:', error);
+    return false;
+  }
+}
+
 function loadNews() {
   const CACHE_KEY = 'eeca-news-cache-v1';
   const cached = localStorage.getItem(CACHE_KEY);
-  
   if (cached) {
     try {
       state.news = JSON.parse(cached);
@@ -315,50 +305,47 @@ function loadNews() {
       const grid = $('#newsGrid');
       if (grid) grid.setAttribute('aria-busy', 'false');
       renderNews();
-    } catch (e) { console.error('Cache inválido', e); }
+    } catch (error) { console.error('Cache inválido', error); }
   }
 
-  const timeoutId = setTimeout(() => {
-    if (state.news.length === 0) {
+  let receivedRealtimeValue = false;
+  const timeoutId = setTimeout(async () => {
+    if (receivedRealtimeValue) return;
+    const restored = await loadNewsFromRest();
+    if (!restored && state.news.length === 0) {
       const grid = $('#newsGrid');
       if (grid) grid.setAttribute('aria-busy', 'false');
       renderNews();
-      setNewsHeadline('Conexão demorando para responder', 'O banco de dados ainda não respondeu. Confira sua conexão e tente novamente.');
-      const secondarySection = $('.secondary-news');
-      if (secondarySection) secondarySection.style.display = 'none';
-      showConnectionNotice('Não foi possível carregar as notícias. O Firebase não respondeu dentro do tempo esperado.');
+      setNewsHeadline('Conexão temporariamente indisponível', 'Não foi possível consultar as notícias agora. Tente novamente em instantes.');
+      showConnectionNotice('O banco de dados demorou para responder. As notícias serão atualizadas quando a conexão voltar.');
     }
   }, 8000);
 
   onValue(query(ref(db, 'noticias'), limitToLast(60)), snapshot => {
+    receivedRealtimeValue = true;
     clearTimeout(timeoutId);
     const value = snapshot.val() || {};
-    const freshNews = Object.entries(value).map(([id, item]) => ({ id, ...item })).sort((a, b) => timestamp(b.data) - timestamp(a.data));
-    
-    state.news = freshNews;
-    localStorage.setItem(CACHE_KEY, JSON.stringify(freshNews));
-    
+    state.news = Object.entries(value).map(([id, item]) => ({ id, ...item })).sort((a, b) => timestamp(b.data) - timestamp(a.data));
+    localStorage.setItem(CACHE_KEY, JSON.stringify(state.news));
     const countEl = $('#newsCount');
     if (countEl) countEl.textContent = state.news.length;
     const grid = $('#newsGrid');
     if (grid) grid.setAttribute('aria-busy', 'false');
     const notice = $('#connectionNotice');
     if (notice) notice.hidden = true;
-    
     renderNews();
-  }, error => {
+  }, async error => {
+    receivedRealtimeValue = true;
     clearTimeout(timeoutId);
     console.error('Falha ao carregar notícias do Firebase:', error);
-    if (!cached) state.news = [];
-    const grid = $('#newsGrid');
-    if (grid) grid.setAttribute('aria-busy', 'false');
-    renderNews();
-    if (state.news.length === 0) {
-      setNewsHeadline('Não foi possível carregar as notícias', 'Verifique a conexão com o banco de dados e tente novamente.');
-      const secondarySection = $('.secondary-news');
-      if (secondarySection) secondarySection.style.display = 'none';
+    const restored = await loadNewsFromRest();
+    if (!restored) {
+      if (!cached) state.news = [];
+      const grid = $('#newsGrid');
+      if (grid) grid.setAttribute('aria-busy', 'false');
+      renderNews();
+      showConnectionNotice('Não foi possível atualizar as notícias. Verifique a conexão e as permissões de leitura do Firebase.');
     }
-    showConnectionNotice('Não foi possível atualizar as notícias agora. Tente novamente em instantes.');
   });
 }
 
@@ -613,18 +600,6 @@ function loadSchedule() {
   }, () => { $('#scheduleList').textContent = 'Programação temporariamente indisponível.'; });
 }
 
-async function loginAdmin(event) {
-  event.preventDefault(); const form = event.currentTarget; setBusy(form, true, 'Verificando…');
-  const data = new FormData(form);
-  try {
-    state.authTransition = true;
-    await signOut(auth); const credential = await signInWithEmailAndPassword(auth, normalizeText(data.get('email'), 200), String(data.get('password') || ''));
-    const token = await credential.user.getIdTokenResult(true); const role = token.claims.role;
-    if (!ADMIN_ROLES.has(role)) { await signOut(auth); throw new Error('Esta conta não possui permissão administrativa.'); }
-    state.role = role; state.user = credential.user; updateIdentity(); form.reset(); closeDialog($('#loginDialog')); openAdmin(); toast('Acesso autorizado.', 'success');
-  } catch (error) { console.error(error); toast(error.message?.includes('permissão') ? error.message : 'E-mail ou senha inválidos.', 'error'); }
-  finally { state.authTransition = false; if (!auth.currentUser) signInAnonymously(auth).catch(() => {}); setBusy(form, false); }
-}
 
 async function logoutAdmin() {
   state.adminStops.splice(0).forEach(stop => stop());
@@ -702,4 +677,6 @@ async function updateRequest(id, status) {
 initializeShell();
 loadNews();
 loadSchedule();
+window.__eecaOpenTeam = () => ADMIN_ROLES.has(state.role) ? openAdmin() : openDialog('loginDialog');
+window.__eecaAuthReady = true;
 window.__eecaBootReady = true;
