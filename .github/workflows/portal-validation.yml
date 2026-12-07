@@ -1,0 +1,42 @@
+name: Portal validation
+
+on:
+  push:
+    paths:
+      - "eeca 2/**"
+      - ".github/workflows/portal-validation.yml"
+  pull_request:
+    paths:
+      - "eeca 2/**"
+      - ".github/workflows/portal-validation.yml"
+
+jobs:
+  validate:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Baixar código
+        uses: actions/checkout@v4
+      - name: Configurar Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Validar sintaxe do JavaScript
+        run: node --check --input-type=module < "eeca 2/script.js"
+      - name: Validar JSON do Firebase
+        run: |
+          node -e "const fs=require('fs'); for (const p of ['eeca 2/firebase.json','eeca 2/database.rules.json']) JSON.parse(fs.readFileSync(p,'utf8')); console.log('JSON válido');"
+      - name: Verificar estrutura essencial do portal
+        run: |
+          node <<'NODE'
+          const fs = require('fs');
+          const html = fs.readFileSync('eeca 2/index.html', 'utf8');
+          const js = fs.readFileSync('eeca 2/script.js', 'utf8');
+          const required = ['themeToggle', 'loginButton', 'menuButton', 'loginDialog', 'adminDialog', 'newsGrid', 'newsForm'];
+          for (const id of required) {
+            if (!html.includes('id="' + id + '"')) throw new Error('Elemento ausente: ' + id);
+          }
+          const loginFunctions = (js.match(/async function loginAdmin\(event\)/g) || []).length;
+          if (loginFunctions !== 1) throw new Error('Esperada uma função loginAdmin; encontradas: ' + loginFunctions);
+          if (!js.includes('window.__eecaOpenTeam =')) throw new Error('A entrada do painel Equipe não está configurada.');
+          console.log('Estrutura essencial validada.');
+          NODE
