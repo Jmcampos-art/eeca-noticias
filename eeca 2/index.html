@@ -12,6 +12,60 @@
   <link rel="icon" sizes="144x144" href="favicon-144.png"><link rel="apple-touch-icon" href="favicon-512.png"><link rel="manifest" href="manifest.webmanifest">
   <link rel="preconnect" href="https://www.gstatic.com" crossorigin><link rel="stylesheet" href="style.css">
   
+  <script>
+    // Controles essenciais independentes do módulo Firebase.
+    // Assim, tema, menu móvel e abertura do acesso da equipe continuam operando
+    // mesmo quando uma dependência externa impede o módulo principal de iniciar.
+    (() => {
+      const applyTheme = () => {
+        const saved = localStorage.getItem('eeca-theme');
+        document.documentElement.dataset.theme = saved === 'dark' ? 'dark' : 'light';
+        const button = document.getElementById('themeToggle');
+        if (button) {
+          const dark = document.documentElement.dataset.theme === 'dark';
+          button.textContent = dark ? '☀' : '☾';
+          button.setAttribute('aria-label', dark ? 'Ativar modo claro' : 'Ativar modo escuro');
+          button.setAttribute('aria-pressed', String(dark));
+        }
+      };
+      applyTheme();
+      document.addEventListener('click', event => {
+        const target = event.target.closest('#themeToggle, #menuButton, #loginButton');
+        if (!target) return;
+        if (target.id === 'themeToggle') {
+          event.preventDefault();
+          event.stopImmediatePropagation();
+          const dark = document.documentElement.dataset.theme !== 'dark';
+          document.documentElement.dataset.theme = dark ? 'dark' : 'light';
+          localStorage.setItem('eeca-theme', dark ? 'dark' : 'light');
+          applyTheme();
+        } else if (target.id === 'menuButton') {
+          event.preventDefault();
+          event.stopImmediatePropagation();
+          const menu = document.getElementById('mobileNav');
+          if (!menu) return;
+          menu.hidden = !menu.hidden;
+          target.setAttribute('aria-expanded', String(!menu.hidden));
+          target.setAttribute('aria-label', menu.hidden ? 'Abrir menu' : 'Fechar menu');
+        } else if (target.id === 'loginButton') {
+          event.preventDefault();
+          event.stopImmediatePropagation();
+          const admin = document.getElementById('adminDialog');
+          const login = document.getElementById('loginDialog');
+          const dialog = admin && admin.open ? admin : login;
+          if (dialog && !dialog.open) dialog.showModal();
+        }
+      }, true);
+      document.addEventListener('click', event => {
+        const link = event.target.closest('#mobileNav a');
+        if (!link) return;
+        const menu = document.getElementById('mobileNav');
+        const button = document.getElementById('menuButton');
+        if (menu) menu.hidden = true;
+        if (button) button.setAttribute('aria-expanded', 'false');
+      });
+    })();
+  </script>
   <script type="module" src="script.js"></script>
   <script>
     // Fallback independente do SDK: mantém as notícias públicas visíveis mesmo se
