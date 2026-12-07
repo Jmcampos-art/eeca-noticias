@@ -694,3 +694,4 @@ async function updateRequest(id, status) {
 initializeShell();
 loadNews();
 loadSchedule();
+window.__eecaBootReady = true;
