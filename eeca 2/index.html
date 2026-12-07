@@ -290,5 +290,83 @@
   <dialog class="dialog" id="adminDialog" aria-labelledby="adminTitle"><div class="dialog-shell admin-shell"><button class="dialog-close" type="button" data-close aria-label="Fechar">×</button><div class="admin-head"><div><span class="eyebrow">Painel protegido</span><h2 id="adminTitle">Gestão do portal</h2><p id="adminIdentity" class="muted"></p></div><button class="button button-ghost" id="logoutButton" type="button">Sair</button></div><div class="admin-tabs" role="tablist" aria-label="Seções administrativas"><button type="button" role="tab" aria-selected="true" data-tab="publish">Publicar</button><button type="button" role="tab" aria-selected="false" data-tab="inbox">Caixa de entrada</button><button type="button" role="tab" aria-selected="false" data-tab="requests">Rádio</button></div><section class="admin-panel" data-panel="publish"><form id="newsForm"><div class="form-row"><label>Título<input name="titulo" required minlength="5" maxlength="140"></label><label>Categoria<input name="categoria" required maxlength="40" value="Notícias"></label></div><label>Resumo<input name="resumo" required minlength="20" maxlength="240"></label><label>Conteúdo<textarea name="texto" required minlength="40" maxlength="10000" rows="9"></textarea></label><label class="file-label">Imagem de capa <span>(opcional, até 5 MB)</span><input name="imagem" type="file" accept="image/jpeg,image/png,image/webp"></label><button class="button button-primary" type="submit">Publicar notícia</button></form></section><section class="admin-panel" data-panel="inbox" hidden><div class="admin-list" id="inboxList"></div></section><section class="admin-panel" data-panel="requests" hidden><div class="admin-list" id="requestList"></div></section></div></dialog>
   <dialog class="dialog" id="privacyDialog" aria-labelledby="privacyTitle"><div class="dialog-shell"><button class="dialog-close" type="button" data-close aria-label="Fechar">×</button><h2 id="privacyTitle">Privacidade e uso responsável</h2><p>O portal coleta apenas os dados necessários para notícias, participação e rádio. Mensagens enviadas à ouvidoria ficam restritas à equipe autorizada. Evite incluir dados sensíveis de terceiros.</p><p>Solicite correção ou exclusão diretamente à direção da escola.</p></div></dialog>
   <div class="toast-region" id="toastRegion" aria-live="polite" aria-atomic="true"></div><noscript><div class="noscript">Este portal precisa de JavaScript para carregar as notícias e formulários.</div></noscript>
+  <script>
+    (() => {
+      const root = document.documentElement;
+      const applyTheme = () => {
+        let theme = 'light';
+        try { theme = localStorage.getItem('eeca-theme') === 'dark' ? 'dark' : 'light'; } catch (_) {}
+        root.dataset.theme = theme;
+        const button = document.getElementById('themeToggle');
+        if (button) {
+          button.textContent = theme === 'dark' ? '☀' : '☾';
+          button.setAttribute('aria-label', theme === 'dark' ? 'Ativar modo claro' : 'Ativar modo escuro');
+          button.setAttribute('aria-pressed', String(theme === 'dark'));
+        }
+      };
+      applyTheme();
+      document.addEventListener('click', event => {
+        const themeButton = event.target.closest('#themeToggle');
+        if (themeButton) {
+          const next = root.dataset.theme === 'dark' ? 'light' : 'dark';
+          root.dataset.theme = next;
+          try { localStorage.setItem('eeca-theme', next); } catch (_) {}
+          applyTheme();
+          return;
+        }
+        const menuButton = event.target.closest('#menuButton');
+        if (menuButton) {
+          const menu = document.getElementById('mobileNav');
+          if (menu) {
+            menu.hidden = !menu.hidden;
+            menuButton.setAttribute('aria-expanded', String(!menu.hidden));
+            menuButton.setAttribute('aria-label', menu.hidden ? 'Abrir menu' : 'Fechar menu');
+          }
+          return;
+        }
+        if (event.target.closest('#loginButton')) {
+          if (typeof window.__eecaOpenTeam === 'function') window.__eecaOpenTeam();
+          else {
+            const login = document.getElementById('loginDialog');
+            if (login && !login.open) login.showModal();
+          }
+          return;
+        }
+        const openButton = event.target.closest('[data-open]');
+        if (openButton) {
+          const dialog = document.getElementById(openButton.dataset.open);
+          if (dialog && !dialog.open) dialog.showModal();
+          return;
+        }
+        const closeButton = event.target.closest('[data-close]');
+        if (closeButton) {
+          const dialog = closeButton.closest('dialog');
+          if (dialog && dialog.open) dialog.close();
+          return;
+        }
+        if (event.target instanceof HTMLDialogElement && event.target.open) event.target.close();
+        const navLink = event.target.closest('#mobileNav a');
+        if (navLink) {
+          const menu = document.getElementById('mobileNav');
+          const button = document.getElementById('menuButton');
+          if (menu) menu.hidden = true;
+          if (button) button.setAttribute('aria-expanded', 'false');
+        }
+      });
+      document.addEventListener('submit', event => {
+        if (event.target.id !== 'loginForm' || window.__eecaAuthReady) return;
+        event.preventDefault();
+        let status = document.getElementById('authUnavailableNotice');
+        if (!status) {
+          status = document.createElement('p');
+          status.id = 'authUnavailableNotice';
+          status.setAttribute('role', 'alert');
+          status.className = 'notice';
+          event.target.prepend(status);
+        }
+        status.textContent = 'O serviço de autenticação não iniciou. Atualize a página; se o problema continuar, a equipe técnica precisa verificar o Firebase.';
+      });
+    })();
+  </script>
 </body>
 </html>
