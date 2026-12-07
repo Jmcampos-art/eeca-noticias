@@ -294,27 +294,42 @@ async function logoutAdmin() {
 
 // --- NOTÍCIAS (CARREGAMENTO E RENDERIZAÇÃO) ---
 function loadNews() {
-  // Timeout de segurança: Se o Firebase demorar mais de 8 segundos, mostra aviso
+  const CACHE_KEY = 'eeca-news-cache-v1';
+  const cached = localStorage.getItem(CACHE_KEY);
+  
+  if (cached) {
+    try {
+      state.news = JSON.parse(cached);
+      const countEl = $('#newsCount');
+      if (countEl) countEl.textContent = state.news.length;
+      const grid = $('#newsGrid');
+      if (grid) grid.setAttribute('aria-busy', 'false');
+      renderNews();
+    } catch (e) { console.error('Cache inválido', e); }
+  }
+
   const timeoutId = setTimeout(() => {
     if (state.news.length === 0) {
-      showConnectionNotice('O servidor está demorando para responder. Verifique sua conexão ou as regras do Firebase.');
-      $('#newsGrid').setAttribute('aria-busy', 'false');
       const grid = $('#newsGrid');
       if (grid) {
         grid.replaceChildren();
         const errorMsg = document.createElement('p');
         errorMsg.className = 'muted';
         errorMsg.style.gridColumn = '1 / -1';
-        errorMsg.textContent = 'Não foi possível carregar as notícias no momento.';
+        errorMsg.textContent = 'O servidor está demorando para responder. Verifique sua internet ou recarregue a página.';
         grid.append(errorMsg);
       }
+      showConnectionNotice('Não foi possível carregar as notícias agora.');
     }
-  }, 8000);
+  }, 5000);
 
   onValue(query(ref(db, 'noticias'), limitToLast(60)), snapshot => {
-    clearTimeout(timeoutId); // Firebase respondeu, cancela o aviso de erro
+    clearTimeout(timeoutId);
     const value = snapshot.val() || {};
-    state.news = Object.entries(value).map(([id, item]) => ({ id, ...item })).sort((a, b) => timestamp(b.data) - timestamp(a.data));
+    const freshNews = Object.entries(value).map(([id, item]) => ({ id, ...item })).sort((a, b) => timestamp(b.data) - timestamp(a.data));
+    
+    state.news = freshNews;
+    localStorage.setItem(CACHE_KEY, JSON.stringify(freshNews));
     
     const countEl = $('#newsCount');
     if (countEl) countEl.textContent = state.news.length;
@@ -327,11 +342,11 @@ function loadNews() {
   }, error => {
     clearTimeout(timeoutId);
     console.error('Falha ao carregar notícias.', error);
-    state.news = [];
-    const grid = $('#newsGrid');
-    if (grid) grid.setAttribute('aria-busy', 'false');
-    renderNews();
-    showConnectionNotice('Erro de conexão com o Firebase. Verifique as regras do banco de dados.');
+    if (!cached) {
+      state.news = [];
+      renderNews();
+      showConnectionNotice('Erro de conexão com o Firebase. Verifique as regras do banco de dados.');
+    }
   });
 }
 
@@ -501,8 +516,4 @@ function showNews(item) {
     
     const content = document.createElement('div'); content.className = 'news-content'; content.textContent = normalizeText(item.texto); root.append(content);
     
-    if (ADMIN_ROLES.has(state.role)) {
-      const del = document.createElement('button'); del.className = 'small-button danger'; del.type = 'button'; del.textContent = 'Excluir notícia'; del.addEventListener('click', () => deleteNews(item)); root.append(del);
-    }
-    
-    root.append(
+   
