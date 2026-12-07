@@ -40,6 +40,9 @@ firebase deploy --only database,storage
 
 As regras incluídas garantem que:
 
+- administradores possam ler a coleção `reclamacoes_pendentes` no mesmo nível consultado pelo painel;
+- as expressões usam o operador `==` compatível com as regras do Realtime Database;
+
 - notícias e programação sejam públicas para leitura;
 - visitantes autenticados anonimamente possam criar apenas suas próprias submissões;
 - a caixa de entrada e anexos da ouvidoria sejam privados;
