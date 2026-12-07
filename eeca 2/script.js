@@ -264,6 +264,348 @@ async function loginAdmin(event) {
   }
 }
 
+async function logoutAdmin() {
+  state.adminStops.splice(0).forEach(stop => stop());
+  await signOut(auth); 
+  closeDialog($('#adminDialog')); 
+  toast('Sessão encerrada.', 'success');
+}
+
+// --- NOTÍCIAS (CARREGAMENTO E RENDERIZAÇÃO) ---
+async function loadNewsFromRest() {
+  try {
+    const response = await fetch(`${firebaseConfig.databaseURL}/noticias.json`, { cache: 'no-store' });
+    if (!response.ok) throw new Error(`Firebase REST HTTP ${response.status}`);
+    const value = await response.json();
+    state.news = Object.entries(value || {}).map(([id, item]) => ({ id, ...item }))
+      .sort((a, b) => timestamp(b.data) - timestamp(a.data));
+    localStorage.setItem('eeca-news-cache-v1', JSON.stringify(state.news));
+    const count = $('#newsCount');
+    if (count) count.textContent = String(state.news.length);
+    const grid = $('#newsGrid');
+    if (grid) grid.setAttribute('aria-busy', 'false');
+    const notice = $('#connectionNotice');
+    if (notice) notice.hidden = true;
+    renderNews();
+    return true;
+  } catch (error) {
+    console.error('[EECA] Fallback REST das notícias falhou:', error);
+    return false;
+  }
+}
+
+function loadNews() {
+  const CACHE_KEY = 'eeca-news-cache-v1';
+  const cached = localStorage.getItem(CACHE_KEY);
+  if (cached) {
+    try {
+      state.news = JSON.parse(cached);
+      const countEl = $('#newsCount');
+      if (countEl) countEl.textContent = state.news.length;
+      const grid = $('#newsGrid');
+      if (grid) grid.setAttribute('aria-busy', 'false');
+      renderNews();
+    } catch (error) { console.error('Cache inválido', error); }
+  }
+
+  let receivedRealtimeValue = false;
+  const timeoutId = setTimeout(async () => {
+    if (receivedRealtimeValue) return;
+    const restored = await loadNewsFromRest();
+    if (!restored && state.news.length === 0) {
+      const grid = $('#newsGrid');
+      if (grid) grid.setAttribute('aria-busy', 'false');
+      renderNews();
+      setNewsHeadline('Conexão temporariamente indisponível', 'Não foi possível consultar as notícias agora. Tente novamente em instantes.');
+      showConnectionNotice('O banco de dados demorou para responder. As notícias serão atualizadas quando a conexão voltar.');
+    }
+  }, 8000);
+
+  onValue(query(ref(db, 'noticias'), limitToLast(60)), snapshot => {
+    receivedRealtimeValue = true;
+    clearTimeout(timeoutId);
+    const value = snapshot.val() || {};
+    state.news = Object.entries(value).map(([id, item]) => ({ id, ...item })).sort((a, b) => timestamp(b.data) - timestamp(a.data));
+    localStorage.setItem(CACHE_KEY, JSON.stringify(state.news));
+    const countEl = $('#newsCount');
+    if (countEl) countEl.textContent = state.news.length;
+    const grid = $('#newsGrid');
+    if (grid) grid.setAttribute('aria-busy', 'false');
+    const notice = $('#connectionNotice');
+    if (notice) notice.hidden = true;
+    renderNews();
+  }, async error => {
+    receivedRealtimeValue = true;
+    clearTimeout(timeoutId);
+    console.error('Falha ao carregar notícias do Firebase:', error);
+    const restored = await loadNewsFromRest();
+    if (!restored) {
+      if (!cached) state.news = [];
+      const grid = $('#newsGrid');
+      if (grid) grid.setAttribute('aria-busy', 'false');
+      renderNews();
+      showConnectionNotice('Não foi possível atualizar as notícias. Verifique a conexão e as permissões de leitura do Firebase.');
+    }
+  });
+}
+
+function setNewsHeadline(title, description) {
+  const headline = $('#mainHeadline');
+  if (!headline) return;
+  headline.style.backgroundImage = 'linear-gradient(135deg, #183a63, #2c6daf)';
+  headline.style.cursor = 'default';
+  headline.onclick = null;
+  const category = headline.querySelector('.category');
+  const heading = headline.querySelector('h1');
+  const summary = headline.querySelector('p');
+  if (category) category.textContent = 'EECA Notícias';
+  if (heading) heading.textContent = title;
+  if (summary) summary.textContent = description;
+}
+
+function renderNews() {
+  const grid = $('#newsGrid');
+  const mainHeadline = $('#mainHeadline');
+  const secondaryList = $('#secondaryNewsList');
+  const searchEl = $('#newsSearch');
+  const term = searchEl ? searchEl.value.trim().toLocaleLowerCase('pt-BR') : '';
+  
+  const items = state.news.filter(item => !isArchivedCampaign(item) && [item.titulo, item.resumo, item.texto, item.categoria].some(value => String(value || '').toLocaleLowerCase('pt-BR').includes(term)));
+  
+  if (term.length > 0) {
+    if (mainHeadline) mainHeadline.style.display = 'none';
+    const secondarySection = $('.secondary-news');
+    if (secondarySection) secondarySection.style.display = 'none';
+  } else {
+    if (mainHeadline) mainHeadline.style.display = 'flex';
+    const secondarySection = $('.secondary-news');
+    if (secondarySection) secondarySection.style.display = 'flex';
+  }
+
+  if (grid) grid.replaceChildren();
+  if (secondaryList) secondaryList.replaceChildren();
+  
+  const emptyEl = $('#newsEmpty');
+  if (emptyEl) emptyEl.hidden = items.length > 0;
+
+  if (items.length === 0) {
+    if (term.length === 0) {
+      setNewsHeadline('Nenhuma notícia publicada', 'As notícias da comunidade escolar aparecerão aqui assim que forem publicadas.');
+      const secondarySection = $('.secondary-news');
+      if (secondarySection) secondarySection.style.display = 'none';
+    }
+    return;
+  }
+
+  if (term.length === 0) {
+    const featured = items[0];
+    if (mainHeadline) {
+      const image = safeImageUrl(featured.imagem);
+      mainHeadline.style.backgroundImage = image ? `url('${image}')` : `linear-gradient(135deg, #183a63, #2c6daf)`;
+      mainHeadline.querySelector('.category').textContent = normalizeText(featured.categoria || 'Destaque', 40);
+      mainHeadline.querySelector('h1').textContent = normalizeText(featured.titulo, 140);
+      mainHeadline.querySelector('p').textContent = normalizeText(featured.resumo || featured.texto, 160);
+      mainHeadline.onclick = () => showNews(featured);
+      mainHeadline.style.cursor = 'pointer';
+    }
+
+    const secondaryItems = items.slice(1, 4);
+    if (secondaryList) secondaryItems.forEach(item => secondaryList.append(createSecondaryItem(item)));
+
+    const gridItems = items.slice(1); 
+    if (grid) {
+      for (const item of gridItems) grid.append(createNewsCard(item));
+      if (gridItems.length === 0) grid.append(createNewsCard(featured));
+    }
+  } else {
+    if (grid) for (const item of items) grid.append(createNewsCard(item));
+  }
+}
+
+function createSecondaryItem(item) {
+  const a = document.createElement('a');
+  a.href = '#';
+  a.className = 'news-item';
+  a.onclick = (e) => { e.preventDefault(); showNews(item); };
+
+  const img = document.createElement('img');
+  const image = safeImageUrl(item.imagem);
+  if (image) {
+    img.src = image;
+    img.alt = '';
+    img.loading = 'lazy';
+    img.addEventListener('error', () => img.remove(), { once: true });
+  } else {
+    img.style.display = 'none';
+  }
+
+  const content = document.createElement('div');
+  content.className = 'news-item-content';
+
+  const title = document.createElement('h3');
+  title.textContent = normalizeText(item.titulo, 140);
+
+  const meta = document.createElement('span');
+  meta.className = 'meta';
+  meta.textContent = `${normalizeText(item.categoria || 'Notícias', 40)} • ${formatDate(item.data)}`;
+
+  content.append(title, meta);
+  if (image) a.append(img, content);
+  else a.append(content);
+
+  return a;
+}
+
+function createNewsCard(item) {
+  const article = document.createElement('article');
+  article.className = 'news-card-portal';
+  article.onclick = () => showNews(item);
+  article.style.cursor = 'pointer';
+
+  const image = safeImageUrl(item.imagem);
+  if (image) {
+    const img = document.createElement('img');
+    img.className = 'news-image';
+    img.src = image;
+    img.alt = '';
+    img.loading = 'lazy';
+    img.decoding = 'async';
+    img.addEventListener('error', () => img.replaceWith(imagePlaceholder()), { once: true });
+    article.append(img);
+  } else {
+    article.append(imagePlaceholder());
+  }
+
+  const body = document.createElement('div');
+  body.className = 'card-content';
+
+  const meta = document.createElement('div');
+  meta.className = 'meta';
+
+  const chip = document.createElement('span');
+  chip.className = 'chip';
+  chip.textContent = normalizeText(item.categoria || 'Notícias', 40);
+
+  const time = document.createElement('time');
+  time.dateTime = new Date(timestamp(item.data) || Date.now()).toISOString();
+  time.textContent = formatDate(item.data);
+
+  const title = document.createElement('h3');
+  title.textContent = normalizeText(item.titulo || 'Notícia', 140);
+
+  const summary = document.createElement('p');
+  summary.textContent = normalizeText(item.resumo || item.texto, 160);
+
+  const button = document.createElement('button');
+  button.className = 'text-button';
+  button.type = 'button';
+  button.innerHTML = 'Ler notícia <span aria-hidden="true">→</span>';
+  button.addEventListener('click', (e) => { e.stopPropagation(); showNews(item); });
+
+  meta.append(chip, time);
+  body.append(meta, title, summary, button);
+  article.append(body);
+
+  return article;
+}
+
+function showNews(item) {
+  if (state.commentsStop) state.commentsStop();
+  const root = $('#newsDetail'); root.replaceChildren();
+  const category = document.createElement('span'); category.className = 'chip'; category.textContent = normalizeText(item.categoria || 'Notícias', 40);
+  const title = document.createElement('h2'); title.id = 'newsDialogTitle'; title.textContent = normalizeText(item.titulo, 140);
+  const meta = document.createElement('p'); meta.className = 'news-detail-meta'; meta.textContent = `Publicado em ${formatDate(item.data, true)}`;
+  root.append(category, title, meta);
+  const image = safeImageUrl(item.imagem);
+  if (image) { const img = document.createElement('img'); img.className = 'news-detail-image'; img.src = image; img.alt = ''; img.addEventListener('error', () => img.remove(), { once: true }); root.append(img); }
+  const content = document.createElement('div'); content.className = 'news-content'; content.textContent = normalizeText(item.texto); root.append(content);
+  if (ADMIN_ROLES.has(state.role)) {
+    const del = document.createElement('button'); del.className = 'small-button danger'; del.type = 'button'; del.textContent = 'Excluir notícia'; del.addEventListener('click', () => deleteNews(item)); root.append(del);
+  }
+  root.append(createComments(item.id));
+  openDialog('newsDialog');
+}
+
+function createComments(newsId) {
+  const section = document.createElement('section'); section.className = 'comments';
+  const heading = document.createElement('h3'); heading.textContent = 'Comentários da comunidade';
+  const list = document.createElement('div'); list.className = 'comment-list'; list.textContent = 'Carregando…';
+  const form = document.createElement('form'); form.className = 'comment-form';
+  const nameLabel = document.createElement('label'); nameLabel.textContent = 'Nome'; const name = document.createElement('input'); name.name = 'nome'; name.maxLength = 80; name.placeholder = 'Opcional'; nameLabel.append(name);
+  const textLabel = document.createElement('label'); textLabel.textContent = 'Comentário'; const text = document.createElement('input'); text.name = 'texto'; text.required = true; text.minLength = 2; text.maxLength = 500; textLabel.append(text);
+  const submit = document.createElement('button'); submit.className = 'button button-primary'; submit.type = 'submit'; submit.textContent = 'Enviar';
+  form.append(nameLabel, textLabel, submit);
+  form.addEventListener('submit', event => submitComment(event, newsId));
+  section.append(heading, list, form);
+  state.commentsStop = onValue(query(ref(db, `comentarios_noticias/${newsId}`), limitToLast(30)), snapshot => {
+    list.replaceChildren();
+    const comments = Object.values(snapshot.val() || {}).sort((a, b) => Number(a.data || 0) - Number(b.data || 0));
+    if (!comments.length) { list.textContent = 'Ainda não há comentários.'; return; }
+    for (const comment of comments) {
+      const item = document.createElement('article'); item.className = 'comment';
+      const author = document.createElement('strong'); author.textContent = normalizeText(comment.nome || 'Anônimo', 80);
+      const time = document.createElement('time'); time.textContent = formatDate(comment.data, true);
+      const body = document.createElement('p'); body.textContent = normalizeText(comment.texto, 500);
+      item.append(author, time, body); list.append(item);
+    }
+  }, () => { list.textContent = 'Comentários temporariamente indisponíveis.'; });
+  return section;
+}
+
+async function submitComment(event, newsId) {
+  event.preventDefault(); const form = event.currentTarget;
+  if (!state.user) return toast('Aguarde a sessão segura ser iniciada.', 'error');
+  setBusy(form, true);
+  try {
+    const data = new FormData(form);
+    await push(ref(db, `comentarios_noticias/${newsId}`), { nome: normalizeText(data.get('nome'), 80) || 'Anônimo', texto: normalizeText(data.get('texto'), 500), data: serverTimestamp(), uid: state.user.uid });
+    form.reset(); toast('Comentário enviado.', 'success');
+  } catch (error) { console.error(error); toast('Não foi possível enviar o comentário.', 'error'); }
+  finally { setBusy(form, false); }
+}
+
+async function submitFeedback(event) {
+  event.preventDefault(); const form = event.currentTarget;
+  if (!state.user) return toast('Aguarde a sessão segura ser iniciada.', 'error');
+  setBusy(form, true);
+  let uploaded = null;
+  try {
+    const data = new FormData(form); const file = data.get('anexo'); uploaded = await uploadImage(file, 'complaint-evidence');
+    await push(ref(db, 'reclamacoes_pendentes'), { tipo: normalizeText(data.get('tipo'), 20), nome: normalizeText(data.get('nome'), 80) || 'Anônimo', turma: normalizeText(data.get('turma'), 40), titulo: normalizeText(data.get('titulo'), 120), texto: normalizeText(data.get('texto'), 2000), anexoPath: uploaded.path, data: serverTimestamp(), uid: state.user.uid, status: 'pendente' });
+    form.reset(); $('[data-count="texto"]').value = 0; closeDialog($('#ouvidoriaDialog')); toast('Mensagem enviada para análise.', 'success');
+  } catch (error) {
+    console.error(error); if (uploaded?.path) deleteObject(storageRef(storage, uploaded.path)).catch(() => {}); toast(error.message || 'Não foi possível enviar.', 'error');
+  } finally { setBusy(form, false); }
+}
+
+async function submitRadioRequest(event) {
+  event.preventDefault(); const form = event.currentTarget;
+  if (!state.user) return toast('Aguarde a sessão segura ser iniciada.', 'error');
+  setBusy(form, true);
+  try {
+    const data = new FormData(form);
+    await push(ref(db, 'radio_musicas'), { solicitante: normalizeText(data.get('solicitante'), 80), serieSolicitante: normalizeText(data.get('serieSolicitante'), 40), musica: normalizeText(data.get('musica'), 160), mensagem: normalizeText(data.get('mensagem'), 300), tipo: data.get('mensagem') ? 'dedicatoria' : 'normal', status: 'pendente', data: serverTimestamp(), uid: state.user.uid });
+    form.reset(); closeDialog($('#radioDialog')); toast('Pedido enviado para a curadoria.', 'success');
+  } catch (error) { console.error(error); toast('Não foi possível enviar o pedido.', 'error'); }
+  finally { setBusy(form, false); }
+}
+
+function loadSchedule() {
+  const date = new Date(); const key = `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, '0')}-${String(date.getDate()).padStart(2, '0')}`;
+  $('#scheduleDate').textContent = new Intl.DateTimeFormat('pt-BR', { weekday: 'long', day: '2-digit', month: 'short' }).format(date);
+  onValue(ref(db, `radio_programacao/${key}`), snapshot => {
+    const list = $('#scheduleList'); list.replaceChildren(); const tracks = Object.values(snapshot.val() || {}).slice(0, 5);
+    if (!tracks.length) { const empty = document.createElement('li'); empty.className = 'muted'; empty.textContent = 'A programação de hoje será divulgada em breve.'; list.append(empty); return; }
+    tracks.forEach((track, index) => { const li = document.createElement('li'); const number = document.createElement('span'); number.className = 'track-number'; number.textContent = String(index + 1).padStart(2, '0'); const wrap = document.createElement('div'); const title = document.createElement('div'); title.className = 'track-title'; title.textContent = normalizeText(track.musica, 160); const meta = document.createElement('div'); meta.className = 'track-meta'; meta.textContent = `Pedido de ${normalizeText(track.solicitante || 'comunidade', 80)}`; const type = document.createElement('span'); type.className = 'track-meta'; type.textContent = track.tipo === 'dedicatoria' ? 'Dedicatória' : 'Música'; wrap.append(title, meta); li.append(number, wrap, type); list.append(li); });
+  }, () => { $('#scheduleList').textContent = 'Programação temporariamente indisponível.'; });
+}
+
+
+async function logoutAdmin() {
+  state.adminStops.splice(0).forEach(stop => stop());
+  await signOut(auth); closeDialog($('#adminDialog')); toast('Sessão encerrada.', 'success');
+}
+
 function openAdmin() {
   if (!ADMIN_ROLES.has(state.role)) return openDialog('loginDialog');
   state.adminStops.splice(0).forEach(stop => stop());
