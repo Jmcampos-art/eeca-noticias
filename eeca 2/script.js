@@ -1,6 +1,6 @@
 import { initializeApp } from 'https://www.gstatic.com/firebasejs/10.14.1/firebase-app.js';
-import { getAuth, onAuthStateChanged, signInAnonymously, signInWithEmailAndPassword, signOut } from 'https://www.gstatic.com/firebasejs/10.14.1/firebase-auth.js';
-import { getDatabase, ref, onValue, get, push, set, update, remove, serverTimestamp, query, limitToLast } from 'https://www.gstatic.com/firebasejs/10.14.1/firebase-database.js';
+import { getAuth, onAuthStateChanged, signInAnonymously, signInWithEmailAndPassword, signOut, sendPasswordResetEmail } from 'https://www.gstatic.com/firebasejs/10.14.1/firebase-auth.js';
+import { getDatabase, ref, onValue, push, set, remove, serverTimestamp, query, limitToLast } from 'https://www.gstatic.com/firebasejs/10.14.1/firebase-database.js';
 import { getStorage, ref as storageRef, uploadBytes, getDownloadURL, deleteObject } from 'https://www.gstatic.com/firebasejs/10.14.1/firebase-storage.js';
 
 const firebaseConfig = Object.freeze({
@@ -17,12 +17,23 @@ const app = initializeApp(firebaseConfig);
 const auth = getAuth(app);
 const db = getDatabase(app);
 const storage = getStorage(app);
-const state = { news: [], user: null, role: 'visitor', commentsStop: null, adminStops: [], authTransition: false };
+
+const state = { 
+  news: [], 
+  user: null, 
+  role: 'visitor', 
+  commentsStop: null, 
+  adminStops: [], 
+  authTransition: false 
+};
+
 const $ = (selector, root = document) => root.querySelector(selector);
 const $$ = (selector, root = document) => [...root.querySelectorAll(selector)];
 const ADMIN_ROLES = new Set(['admin', 'diretor']);
 const MAX_IMAGE_BYTES = 5 * 1024 * 1024;
 const IMAGE_TYPES = new Set(['image/jpeg', 'image/png', 'image/webp']);
+
+// --- UTILITÁRIOS ---
 
 function toast(message, type = 'info') {
   const item = document.createElement('div');
@@ -102,50 +113,114 @@ function closeDialog(dialog) {
   if (dialog?.open) dialog.close();
 }
 
+function showConnectionNotice(message) {
+  const notice = $('#connectionNotice');
+  if (notice) {
+    notice.textContent = message;
+    notice.hidden = false;
+  }
+}
+
+// --- INICIALIZAÇÃO DA INTERFACE ---
+
 function initializeShell() {
-  // 1. DATA NO TOPO
+  // Data no topo
   const dateEl = document.getElementById('currentDate');
   if (dateEl) {
     dateEl.textContent = new Intl.DateTimeFormat('pt-BR', { weekday: 'long', day: '2-digit', month: 'long', year: 'numeric' }).format(new Date());
   }
 
-  $('#currentYear').textContent = new Date().getFullYear();
+  const yearEl = $('#currentYear');
+  if (yearEl) yearEl.textContent = new Date().getFullYear();
+  
+  // Tema
   const savedTheme = localStorage.getItem('eeca-theme');
   if (savedTheme === 'dark' || (!savedTheme && matchMedia('(prefers-color-scheme: dark)').matches)) document.documentElement.dataset.theme = 'dark';
-  $('#themeToggle').textContent = document.documentElement.dataset.theme === 'dark' ? '☀' : '☾';
-  $('#themeToggle').addEventListener('click', () => {
-    const dark = document.documentElement.dataset.theme !== 'dark';
-    document.documentElement.dataset.theme = dark ? 'dark' : 'light';
-    localStorage.setItem('eeca-theme', dark ? 'dark' : 'light');
-    $('#themeToggle').textContent = dark ? '☀' : '☾';
-  });
-  $('#menuButton').addEventListener('click', () => {
-    const menu = $('#mobileNav');
-    menu.hidden = !menu.hidden;
-    $('#menuButton').setAttribute('aria-expanded', String(!menu.hidden));
-  });
-  $$('#mobileNav a').forEach(link => link.addEventListener('click', () => { $('#mobileNav').hidden = true; $('#menuButton').setAttribute('aria-expanded', 'false'); }));
+  const themeToggle = $('#themeToggle');
+  if (themeToggle) {
+    themeToggle.textContent = document.documentElement.dataset.theme === 'dark' ? '☀' : '☾';
+    themeToggle.addEventListener('click', () => {
+      const dark = document.documentElement.dataset.theme !== 'dark';
+      document.documentElement.dataset.theme = dark ? 'dark' : 'light';
+      localStorage.setItem('eeca-theme', dark ? 'dark' : 'light');
+      themeToggle.textContent = dark ? '☀' : '☾';
+    });
+  }
+
+  // Menu Mobile
+  const menuButton = $('#menuButton');
+  if (menuButton) {
+    menuButton.addEventListener('click', () => {
+      const menu = $('#mobileNav');
+      menu.hidden = !menu.hidden;
+      menuButton.setAttribute('aria-expanded', String(!menu.hidden));
+    });
+    $$('#mobileNav a').forEach(link => link.addEventListener('click', () => { $('#mobileNav').hidden = true; menuButton.setAttribute('aria-expanded', 'false'); }));
+  }
+
+  // Modais
   $$('[data-open]').forEach(button => button.addEventListener('click', () => openDialog(button.dataset.open)));
   $$('.dialog').forEach(dialog => {
     $('[data-close]', dialog)?.addEventListener('click', () => closeDialog(dialog));
     dialog.addEventListener('click', event => { if (event.target === dialog) closeDialog(dialog); });
   });
+
+  // Contador de texto
   $$('textarea[maxlength]').forEach(area => area.addEventListener('input', () => { const output = document.querySelector(`[data-count="${area.name}"]`); if (output) output.value = area.value.length; }));
-  $('#newsSearch').addEventListener('input', renderNews);
-  $('#loginButton').addEventListener('click', () => ADMIN_ROLES.has(state.role) ? openAdmin() : openDialog('loginDialog'));
-  $('#logoutButton').addEventListener('click', logoutAdmin);
-  $('#loginForm').addEventListener('submit', loginAdmin);
-  $('#feedbackForm').addEventListener('submit', submitFeedback);
-  $('#radioForm').addEventListener('submit', submitRadioRequest);
-  $('#newsForm').addEventListener('submit', publishNews);
+
+  // Busca
+  const searchEl = $('#newsSearch');
+  if (searchEl) searchEl.addEventListener('input', renderNews);
+
+  // Botões de autenticação
+  const loginBtn = $('#loginButton');
+  if (loginBtn) loginBtn.addEventListener('click', () => ADMIN_ROLES.has(state.role) ? openAdmin() : openDialog('loginDialog'));
+  
+  const logoutBtn = $('#logoutButton');
+  if (logoutBtn) logoutBtn.addEventListener('click', logoutAdmin);
+
+  const loginForm = $('#loginForm');
+  if (loginForm) loginForm.addEventListener('submit', loginAdmin);
+
+  // Link "Esqueci a senha"
+  const forgotBtn = $('#forgotPasswordBtn');
+  if (forgotBtn) {
+    forgotBtn.addEventListener('click', async () => {
+      const email = prompt('Digite seu e-mail institucional para receber o link de redefinição:');
+      if (!email) return;
+      try {
+        await sendPasswordResetEmail(auth, email.trim().toLowerCase());
+        toast('E-mail de redefinição enviado. Verifique sua caixa de entrada.', 'success');
+      } catch (error) {
+        toast('Não foi possível enviar o e-mail. Verifique o endereço.', 'error');
+      }
+    });
+  }
+
+  // Formulários públicos
+  const feedbackForm = $('#feedbackForm');
+  if (feedbackForm) feedbackForm.addEventListener('submit', submitFeedback);
+  
+  const radioForm = $('#radioForm');
+  if (radioForm) radioForm.addEventListener('submit', submitRadioRequest);
+
+  // Formulário Admin
+  const newsForm = $('#newsForm');
+  if (newsForm) newsForm.addEventListener('submit', publishNews);
+
+  // Abas Admin
   $$('.admin-tabs [data-tab]').forEach(tab => tab.addEventListener('click', () => switchAdminTab(tab.dataset.tab)));
 }
 
 function updateIdentity() {
   const admin = ADMIN_ROLES.has(state.role);
-  $('#loginButton').textContent = admin ? 'Painel' : 'Equipe';
-  $('#adminIdentity').textContent = admin && state.user ? `${state.user.email || 'Conta institucional'} • ${state.role}` : '';
+  const loginBtn = $('#loginButton');
+  if (loginBtn) loginBtn.textContent = admin ? 'Painel' : 'Equipe';
+  const identityEl = $('#adminIdentity');
+  if (identityEl) identityEl.textContent = admin && state.user ? `${state.user.email || 'Conta institucional'} • ${state.role}` : '';
 }
+
+// --- AUTENTICAÇÃO ---
 
 onAuthStateChanged(auth, async user => {
   state.user = user;
@@ -163,11 +238,82 @@ onAuthStateChanged(auth, async user => {
   }
 });
 
-function showConnectionNotice(message) {
-  const notice = $('#connectionNotice');
-  notice.textContent = message;
-  notice.hidden = false;
+async function loginAdmin(event) {
+  event.preventDefault(); 
+  const form = event.currentTarget; 
+  setBusy(form, true, 'Verificando…');
+  
+  const data = new FormData(form);
+  const email = normalizeText(data.get('email'), 200).toLowerCase().trim();
+  const password = String(data.get('password') || '');
+
+  if (!email || !password) {
+    setBusy(form, false);
+    return toast('Preencha e-mail e senha.', 'error');
+  }
+  if (!email.includes('@')) {
+    setBusy(form, false);
+    return toast('Digite um e-mail válido.', 'error');
+  }
+
+  try {
+    state.authTransition = true;
+    const credential = await signInWithEmailAndPassword(auth, email, password);
+    const token = await credential.user.getIdTokenResult(true); 
+    const role = token.claims.role;
+
+    if (!ADMIN_ROLES.has(role)) { 
+      await signOut(auth); 
+      throw new Error('ACESSO_NEGADO'); 
+    }
+    if (credential.user.disabled) {
+      await signOut(auth);
+      throw new Error('CONTA_DESATIVADA');
+    }
+
+    state.role = role; 
+    state.user = credential.user; 
+    updateIdentity(); 
+    form.reset(); 
+    closeDialog($('#loginDialog')); 
+    openAdmin(); 
+    toast('Acesso autorizado.', 'success');
+
+  } catch (error) {
+    console.error('Erro de login:', error);
+    let message = 'E-mail ou senha incorretos.';
+    
+    switch (error.code) {
+      case 'auth/user-not-found': message = 'Conta não encontrada. Verifique o e-mail.'; break;
+      case 'auth/wrong-password': message = 'Senha incorreta. Tente novamente.'; break;
+      case 'auth/too-many-requests': message = 'Muitas tentativas. Aguarde alguns minutos.'; break;
+      case 'auth/invalid-email': message = 'O e-mail digitado não é válido.'; break;
+      case 'auth/network-request-failed': message = 'Falha de conexão. Verifique sua internet.'; break;
+      default:
+        if (error.message === 'ACESSO_NEGADO') message = 'Esta conta não possui permissão para acessar o painel.';
+        else if (error.message === 'CONTA_DESATIVADA') message = 'Esta conta foi desativada. Contate a direção.';
+    }
+    toast(message, 'error');
+    const passwordInput = form.querySelector('input[name="password"]');
+    if (passwordInput) passwordInput.value = '';
+
+  } finally { 
+    state.authTransition = false; 
+    if (!auth.currentUser) {
+      signInAnonymously(auth).catch(() => showConnectionNotice('Não foi possível conectar. Recarregue a página.'));
+    }
+    setBusy(form, false); 
+  }
 }
+
+async function logoutAdmin() {
+  state.adminStops.splice(0).forEach(stop => stop());
+  await signOut(auth); 
+  closeDialog($('#adminDialog')); 
+  toast('Sessão encerrada.', 'success');
+}
+
+// --- NOTÍCIAS (RENDERIZAÇÃO) ---
 
 function loadNews() {
   onValue(query(ref(db, 'noticias'), limitToLast(60)), snapshot => {
@@ -175,13 +321,16 @@ function loadNews() {
     state.news = Object.entries(value).map(([id, item]) => ({ id, ...item })).sort((a, b) => timestamp(b.data) - timestamp(a.data));
     const countEl = $('#newsCount');
     if (countEl) countEl.textContent = state.news.length;
-    $('#newsGrid').setAttribute('aria-busy', 'false');
-    $('#connectionNotice').hidden = true;
+    const grid = $('#newsGrid');
+    if (grid) grid.setAttribute('aria-busy', 'false');
+    const notice = $('#connectionNotice');
+    if (notice) notice.hidden = true;
     renderNews();
   }, error => {
     console.error('Falha ao carregar notícias.', error);
     state.news = [];
-    $('#newsGrid').setAttribute('aria-busy', 'false');
+    const grid = $('#newsGrid');
+    if (grid) grid.setAttribute('aria-busy', 'false');
     renderNews();
     showConnectionNotice('O conteúdo ao vivo está indisponível. A configuração segura do Firebase precisa ser concluída.');
   });
@@ -191,11 +340,11 @@ function renderNews() {
   const grid = $('#newsGrid');
   const mainHeadline = $('#mainHeadline');
   const secondaryList = $('#secondaryNewsList');
-  const term = $('#newsSearch').value.trim().toLocaleLowerCase('pt-BR');
+  const searchEl = $('#newsSearch');
+  const term = searchEl ? searchEl.value.trim().toLocaleLowerCase('pt-BR') : '';
   
   const items = state.news.filter(item => [item.titulo, item.resumo, item.texto, item.categoria].some(value => String(value || '').toLocaleLowerCase('pt-BR').includes(term)));
   
-  // Se estiver buscando, esconde a manchete e a lista secundária, e mostra só o grid
   if (term.length > 0) {
     if (mainHeadline) mainHeadline.style.display = 'none';
     const secondarySection = $('.secondary-news');
@@ -206,14 +355,14 @@ function renderNews() {
     if (secondarySection) secondarySection.style.display = 'flex';
   }
 
-  // 1. Limpa tudo
-  grid.replaceChildren();
+  if (grid) grid.replaceChildren();
   if (secondaryList) secondaryList.replaceChildren();
-  $('#newsEmpty').hidden = items.length > 0;
+  
+  const emptyEl = $('#newsEmpty');
+  if (emptyEl) emptyEl.hidden = items.length > 0;
 
   if (items.length === 0) return;
 
-  // 2. Configura Manchete e Lista Secundária (apenas se não houver busca ativa)
   if (term.length === 0) {
     const featured = items[0];
     if (mainHeadline) {
@@ -227,24 +376,15 @@ function renderNews() {
     }
 
     const secondaryItems = items.slice(1, 4);
-    if (secondaryList) {
-      secondaryItems.forEach(item => {
-        secondaryList.append(createSecondaryItem(item));
-      });
-    }
+    if (secondaryList) secondaryItems.forEach(item => secondaryList.append(createSecondaryItem(item)));
 
-    // Adiciona as notícias restantes ao grid (ou todas, se preferir)
     const gridItems = items.slice(1); 
-    for (const item of gridItems) grid.append(createNewsCard(item));
-    
-    // Se só tiver 1 notícia, coloca ela no grid também para não ficar vazio
-    if (gridItems.length === 0) {
-      grid.append(createNewsCard(featured));
+    if (grid) {
+      for (const item of gridItems) grid.append(createNewsCard(item));
+      if (gridItems.length === 0) grid.append(createNewsCard(featured));
     }
-
   } else {
-    // Se estiver buscando, mostra tudo no grid
-    for (const item of items) grid.append(createNewsCard(item));
+    if (grid) for (const item of items) grid.append(createNewsCard(item));
   }
 }
 
@@ -262,7 +402,7 @@ function createSecondaryItem(item) {
     img.loading = 'lazy';
     img.addEventListener('error', () => img.remove(), { once: true });
   } else {
-    img.style.display = 'none'; // Esconde se não tiver imagem
+    img.style.display = 'none';
   }
 
   const content = document.createElement('div');
@@ -285,7 +425,7 @@ function createSecondaryItem(item) {
 function createNewsCard(item) {
   const article = document.createElement('article');
   article.className = 'news-card-portal';
-  article.onclick = () => showNews(item); // Torna o card inteiro clicável
+  article.onclick = () => showNews(item);
   article.style.cursor = 'pointer';
 
   const image = safeImageUrl(item.imagem);
@@ -337,20 +477,29 @@ function createNewsCard(item) {
 
 function showNews(item) {
   if (state.commentsStop) state.commentsStop();
-  const root = $('#newsDetail'); root.replaceChildren();
+  const root = $('#newsDetail'); 
+  if (!root) return;
+  root.replaceChildren();
+  
   const category = document.createElement('span'); category.className = 'chip'; category.textContent = normalizeText(item.categoria || 'Notícias', 40);
   const title = document.createElement('h2'); title.id = 'newsDialogTitle'; title.textContent = normalizeText(item.titulo, 140);
   const meta = document.createElement('p'); meta.className = 'news-detail-meta'; meta.textContent = `Publicado em ${formatDate(item.data, true)}`;
   root.append(category, title, meta);
+  
   const image = safeImageUrl(item.imagem);
   if (image) { const img = document.createElement('img'); img.className = 'news-detail-image'; img.src = image; img.alt = ''; img.addEventListener('error', () => img.remove(), { once: true }); root.append(img); }
+  
   const content = document.createElement('div'); content.className = 'news-content'; content.textContent = normalizeText(item.texto); root.append(content);
+  
   if (ADMIN_ROLES.has(state.role)) {
     const del = document.createElement('button'); del.className = 'small-button danger'; del.type = 'button'; del.textContent = 'Excluir notícia'; del.addEventListener('click', () => deleteNews(item)); root.append(del);
   }
+  
   root.append(createComments(item.id));
   openDialog('newsDialog');
 }
+
+// --- COMENTÁRIOS ---
 
 function createComments(newsId) {
   const section = document.createElement('section'); section.className = 'comments';
@@ -359,62 +508,4 @@ function createComments(newsId) {
   const form = document.createElement('form'); form.className = 'comment-form';
   const nameLabel = document.createElement('label'); nameLabel.textContent = 'Nome'; const name = document.createElement('input'); name.name = 'nome'; name.maxLength = 80; name.placeholder = 'Opcional'; nameLabel.append(name);
   const textLabel = document.createElement('label'); textLabel.textContent = 'Comentário'; const text = document.createElement('input'); text.name = 'texto'; text.required = true; text.minLength = 2; text.maxLength = 500; textLabel.append(text);
-  const submit = document.createElement('button'); submit.className = 'button button-primary'; submit.type = 'submit'; submit.textContent = 'Enviar';
-  form.append(nameLabel, textLabel, submit);
-  form.addEventListener('submit', event => submitComment(event, newsId));
-  section.append(heading, list, form);
-  state.commentsStop = onValue(query(ref(db, `comentarios_noticias/${newsId}`), limitToLast(30)), snapshot => {
-    list.replaceChildren();
-    const comments = Object.values(snapshot.val() || {}).sort((a, b) => Number(a.data || 0) - Number(b.data || 0));
-    if (!comments.length) { list.textContent = 'Ainda não há comentários.'; return; }
-    for (const comment of comments) {
-      const item = document.createElement('article'); item.className = 'comment';
-      const author = document.createElement('strong'); author.textContent = normalizeText(comment.nome || 'Anônimo', 80);
-      const time = document.createElement('time'); time.textContent = formatDate(comment.data, true);
-      const body = document.createElement('p'); body.textContent = normalizeText(comment.texto, 500);
-      item.append(author, time, body); list.append(item);
-    }
-  }, () => { list.textContent = 'Comentários temporariamente indisponíveis.'; });
-  return section;
-}
-
-async function submitComment(event, newsId) {
-  event.preventDefault(); const form = event.currentTarget;
-  if (!state.user) return toast('Aguarde a sessão segura ser iniciada.', 'error');
-  setBusy(form, true);
-  try {
-    const data = new FormData(form);
-    await push(ref(db, `comentarios_noticias/${newsId}`), { nome: normalizeText(data.get('nome'), 80) || 'Anônimo', texto: normalizeText(data.get('texto'), 500), data: serverTimestamp(), uid: state.user.uid });
-    form.reset(); toast('Comentário enviado.', 'success');
-  } catch (error) { console.error(error); toast('Não foi possível enviar o comentário.', 'error'); }
-  finally { setBusy(form, false); }
-}
-
-async function submitFeedback(event) {
-  event.preventDefault(); const form = event.currentTarget;
-  if (!state.user) return toast('Aguarde a sessão segura ser iniciada.', 'error');
-  setBusy(form, true);
-  let uploaded = null;
-  try {
-    const data = new FormData(form); const file = data.get('anexo'); uploaded = await uploadImage(file, 'complaint-evidence');
-    await push(ref(db, 'reclamacoes_pendentes'), { tipo: normalizeText(data.get('tipo'), 20), nome: normalizeText(data.get('nome'), 80) || 'Anônimo', turma: normalizeText(data.get('turma'), 40), titulo: normalizeText(data.get('titulo'), 120), texto: normalizeText(data.get('texto'), 2000), anexoPath: uploaded.path, data: serverTimestamp(), uid: state.user.uid, status: 'pendente' });
-    form.reset(); $('[data-count="texto"]').value = 0; closeDialog($('#ouvidoriaDialog')); toast('Mensagem enviada para análise.', 'success');
-  } catch (error) {
-    console.error(error); if (uploaded?.path) deleteObject(storageRef(storage, uploaded.path)).catch(() => {}); toast(error.message || 'Não foi possível enviar.', 'error');
-  } finally { setBusy(form, false); }
-}
-
-async function submitRadioRequest(event) {
-  event.preventDefault(); const form = event.currentTarget;
-  if (!state.user) return toast('Aguarde a sessão segura ser iniciada.', 'error');
-  setBusy(form, true);
-  try {
-    const data = new FormData(form);
-    await push(ref(db, 'radio_musicas'), { solicitante: normalizeText(data.get('solicitante'), 80), serieSolicitante: normalizeText(data.get('serieSolicitante'), 40), musica: normalizeText(data.get('musica'), 160), mensagem: normalizeText(data.get('mensagem'), 300), tipo: data.get('mensagem') ? 'dedicatoria' : 'normal', status: 'pendente', data: serverTimestamp(), uid: state.user.uid });
-    form.reset(); closeDialog($('#radioDialog')); toast('Pedido enviado para a curadoria.', 'success');
-  } catch (error) { console.error(error); toast('Não foi possível enviar o pedido.', 'error'); }
-  finally { setBusy(form, false); }
-}
-
-function loadSchedule() {
-  const date = new Date(); const key = `${date.getFullYear
+  const submit = document.createElement('button'); submit.className = 'button button-prim
