@@ -11,7 +11,9 @@
   <title>EECA Notícias | Portal da comunidade escolar</title>
   <link rel="icon" sizes="144x144" href="favicon-144.png"><link rel="apple-touch-icon" href="favicon-512.png"><link rel="manifest" href="manifest.webmanifest">
   <link rel="preconnect" href="https://www.gstatic.com" crossorigin><link rel="stylesheet" href="style.css">
-  <script type="module" src="script.js"></script>
+  
+  <!-- Adicionado o 'defer' para garantir que o JS rode após o HTML -->
+  <script type="module" src="script.js" defer></script>
 </head>
 <body>
   <a class="skip-link" href="#conteudo">Pular para o conteúdo</a>
@@ -50,7 +52,7 @@
     <!-- HERO DE MANCHETE (ESTILO PORTAL) -->
     <section class="hero-portal" aria-labelledby="hero-title">
       <div class="container hero-grid-portal">
-        <!-- Manchete Principal (Preenchida via JS) -->
+        <!-- Manchete Principal -->
         <div id="mainHeadline" class="main-headline" style="background-image: url('https://placehold.co/800x500/e0e0e0/666?text=Carregando...');">
           <div class="main-headline-content">
             <span class="category">Destaque</span>
@@ -59,11 +61,10 @@
           </div>
         </div>
         
-        <!-- Notícias Secundárias (Preenchida via JS) -->
+        <!-- Notícias Secundárias -->
         <div class="secondary-news">
           <h2 class="secondary-title">Últimas do dia</h2>
           <div id="secondaryNewsList" class="secondary-list">
-            <!-- Skeleton -->
             <div class="news-item skeleton-secondary"></div>
             <div class="news-item skeleton-secondary"></div>
             <div class="news-item skeleton-secondary"></div>
@@ -88,7 +89,6 @@
         </div>
         <div class="notice" id="connectionNotice" role="status" hidden></div>
         
-        <!-- GRID DE NOTÍCIAS (JS vai preencher) -->
         <div class="news-grid-portal" id="newsGrid" aria-live="polite" aria-busy="true">
           <article class="news-card-portal skeleton"></article>
           <article class="news-card-portal skeleton"></article>
@@ -103,7 +103,7 @@
       </div>
     </section>
 
-    <!-- PROJETOS E MURAL (LATERAL/COMPACTO) -->
+    <!-- PROJETOS E MURAL -->
     <section class="section section-tinted" id="projetos" aria-labelledby="projects-title">
       <div class="container">
         <div class="section-heading">
@@ -131,7 +131,6 @@
             <p>Peça uma música ou envie uma dedicatória.</p>
             <button class="text-button" type="button" data-open="radioDialog">Pedir <span aria-hidden="true">→</span></button>
           </article>
-          <!-- Mural Compacto -->
           <article class="feature-card-compact feature-mural">
             <span class="feature-icon" aria-hidden="true">📌</span>
             <h3>Mural da EECA</h3>
@@ -194,12 +193,12 @@
     </div>
   </footer>
 
-  <!-- DIALOGS (Mantidos iguais) -->
+  <!-- DIALOGS -->
   <dialog class="dialog" id="newsDialog" aria-labelledby="newsDialogTitle"><div class="dialog-shell dialog-wide"><button class="dialog-close" type="button" data-close aria-label="Fechar">×</button><article id="newsDetail"></article></div></dialog>
   <dialog class="dialog" id="setembroDialog" aria-labelledby="setembroTitle"><div class="dialog-shell"><button class="dialog-close" type="button" data-close aria-label="Fechar">×</button><span class="dialog-icon" aria-hidden="true">💛</span><h2 id="setembroTitle">Setembro Amarelo</h2><p>Falar sobre saúde emocional com responsabilidade é um gesto de cuidado. Procure uma pessoa adulta de confiança e a equipe da escola quando precisar.</p><div class="callout"><strong>Em uma emergência</strong><p>Procure imediatamente os serviços de emergência da sua região ou uma pessoa responsável.</p></div></div></dialog>
   <dialog class="dialog" id="ouvidoriaDialog" aria-labelledby="ouvidoriaTitle"><form class="dialog-shell" id="feedbackForm"><button class="dialog-close" type="button" data-close aria-label="Fechar">×</button><span class="eyebrow">Canal de participação</span><h2 id="ouvidoriaTitle">Fale com a escola</h2><p class="muted">Seu relato será enviado para análise da equipe e não será publicado automaticamente.</p><label>Assunto<select name="tipo" required><option value="sugestao">Sugestão</option><option value="elogio">Elogio</option><option value="reclamacao">Relato ou reclamação</option></select></label><div class="form-row"><label>Nome <span>(opcional)</span><input name="nome" maxlength="80" autocomplete="name"></label><label>Turma <span>(opcional)</span><input name="turma" maxlength="40"></label></div><label>Título<input name="titulo" required minlength="5" maxlength="120"></label><label>Mensagem<textarea name="texto" required minlength="20" maxlength="2000" rows="6"></textarea><small><output data-count="texto">0</output>/2000</small></label><label class="file-label">Anexo de imagem <span>(opcional, JPG/PNG/WebP, até 5 MB)</span><input name="anexo" type="file" accept="image/jpeg,image/png,image/webp"></label><label class="check-label"><input type="checkbox" required> Confirmo que o relato é verdadeiro e respeita a privacidade de outras pessoas.</label><button class="button button-primary button-full" type="submit">Enviar para análise</button></form></dialog>
   <dialog class="dialog" id="radioDialog" aria-labelledby="radioFormTitle"><form class="dialog-shell" id="radioForm"><button class="dialog-close" type="button" data-close aria-label="Fechar">×</button><span class="eyebrow">Rádio EECA</span><h2 id="radioFormTitle">Peça uma música</h2><label>Seu nome<input name="solicitante" required maxlength="80" autocomplete="name"></label><label>Turma<input name="serieSolicitante" required maxlength="40"></label><label>Música e artista<input name="musica" required maxlength="160" placeholder="Ex.: Yellow — Coldplay"></label><label>Mensagem ou dedicatória <span>(opcional)</span><textarea name="mensagem" maxlength="300" rows="4"></textarea></label><button class="button button-primary button-full" type="submit">Enviar pedido</button></form></dialog>
-  <dialog class="dialog" id="loginDialog" aria-labelledby="loginTitle"><form class="dialog-shell dialog-compact" id="loginForm"><button class="dialog-close" type="button" data-close aria-label="Fechar">×</button><span class="eyebrow">Acesso restrito</span><h2 id="loginTitle">Equipe EECA</h2><p class="muted">Entre com a conta institucional cadastrada no Firebase Authentication.</p><label>E-mail<input name="email" type="email" required autocomplete="username"></label><label>Senha<input name="password" type="password" required minlength="8" autocomplete="current-password"></label><button class="button button-primary button-full" type="submit">Entrar com segurança</button></form></dialog>
+  <dialog class="dialog" id="loginDialog" aria-labelledby="loginTitle"><form class="dialog-shell dialog-compact" id="loginForm"><button class="dialog-close" type="button" data-close aria-label="Fechar">×</button><span class="eyebrow">Acesso restrito</span><h2 id="loginTitle">Equipe EECA</h2><p class="muted">Entre com a conta institucional cadastrada no Firebase Authentication.</p><label>E-mail<input name="email" type="email" required autocomplete="username"></label><label>Senha<input name="password" type="password" required minlength="8" autocomplete="current-password"></label><button class="button button-primary button-full" type="submit">Entrar com segurança</button><button type="button" id="forgotPasswordBtn" class="text-button" style="margin-top: 15px; font-size: 0.9rem; background: none; border: none; color: var(--muted); cursor: pointer; width: 100%;">Esqueci minha senha</button></form></dialog>
   <dialog class="dialog" id="adminDialog" aria-labelledby="adminTitle"><div class="dialog-shell admin-shell"><button class="dialog-close" type="button" data-close aria-label="Fechar">×</button><div class="admin-head"><div><span class="eyebrow">Painel protegido</span><h2 id="adminTitle">Gestão do portal</h2><p id="adminIdentity" class="muted"></p></div><button class="button button-ghost" id="logoutButton" type="button">Sair</button></div><div class="admin-tabs" role="tablist" aria-label="Seções administrativas"><button type="button" role="tab" aria-selected="true" data-tab="publish">Publicar</button><button type="button" role="tab" aria-selected="false" data-tab="inbox">Caixa de entrada</button><button type="button" role="tab" aria-selected="false" data-tab="requests">Rádio</button></div><section class="admin-panel" data-panel="publish"><form id="newsForm"><div class="form-row"><label>Título<input name="titulo" required minlength="5" maxlength="140"></label><label>Categoria<input name="categoria" required maxlength="40" value="Notícias"></label></div><label>Resumo<input name="resumo" required minlength="20" maxlength="240"></label><label>Conteúdo<textarea name="texto" required minlength="40" maxlength="10000" rows="9"></textarea></label><label class="file-label">Imagem de capa <span>(opcional, até 5 MB)</span><input name="imagem" type="file" accept="image/jpeg,image/png,image/webp"></label><button class="button button-primary" type="submit">Publicar notícia</button></form></section><section class="admin-panel" data-panel="inbox" hidden><div class="admin-list" id="inboxList"></div></section><section class="admin-panel" data-panel="requests" hidden><div class="admin-list" id="requestList"></div></section></div></dialog>
   <dialog class="dialog" id="privacyDialog" aria-labelledby="privacyTitle"><div class="dialog-shell"><button class="dialog-close" type="button" data-close aria-label="Fechar">×</button><h2 id="privacyTitle">Privacidade e uso responsável</h2><p>O portal coleta apenas os dados necessários para notícias, participação e rádio. Mensagens enviadas à ouvidoria ficam restritas à equipe autorizada. Evite incluir dados sensíveis de terceiros.</p><p>Solicite correção ou exclusão diretamente à direção da escola.</p></div></dialog>
   <div class="toast-region" id="toastRegion" aria-live="polite" aria-atomic="true"></div><noscript><div class="noscript">Este portal precisa de JavaScript para carregar as notícias e formulários.</div></noscript>
