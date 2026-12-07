@@ -12,37 +12,7 @@
   <link rel="icon" sizes="144x144" href="favicon-144.png"><link rel="apple-touch-icon" href="favicon-512.png"><link rel="manifest" href="manifest.webmanifest">
   <link rel="preconnect" href="https://www.gstatic.com" crossorigin><link rel="stylesheet" href="style.css">
   
-  <!-- Adicionado o 'defer' para garantir que o JS rode após o HTML -->
-  <script>
-    (() => {
-      const showBootError = (message) => {
-        const headline = document.getElementById('mainHeadline');
-        const title = headline?.querySelector('h1');
-        const summary = headline?.querySelector('p');
-        if (title) title.textContent = 'Falha ao iniciar o portal';
-        if (summary) summary.textContent = message;
-        const notice = document.getElementById('connectionNotice');
-        if (notice) { notice.textContent = message; notice.hidden = false; }
-        console.error('[EECA boot]', message);
-      };
-      window.addEventListener('error', (event) => {
-        if (event.target && event.target !== window) {
-          showBootError('Não foi possível carregar um arquivo do portal: ' + (event.target.src || event.target.href || 'recurso externo'));
-        } else if (event.message) {
-          showBootError('Erro JavaScript: ' + event.message);
-        }
-      }, true);
-      window.addEventListener('unhandledrejection', (event) => {
-        showBootError('Falha assíncrona: ' + (event.reason?.message || String(event.reason || 'erro desconhecido')));
-      });
-      window.setTimeout(() => {
-        if (!window.__eecaBootReady && !window.__eecaFallbackReady) {
-          showBootError('O JavaScript principal não terminou de iniciar. Verifique se script.js e os módulos Firebase foram carregados.');
-        }
-      }, 10000);
-    })();
-  </script>
-  <script type="module" src="script.js" defer></script>
+  <script type="module" src="script.js"></script>
   <script>
     // Fallback independente do SDK: mantém as notícias públicas visíveis mesmo se
     // o módulo Firebase não conseguir inicializar no navegador.
@@ -122,7 +92,7 @@
         console.warn('[EECA] Notícias carregadas pelo fallback REST; o módulo principal não inicializou.');
       } catch (error) {
         console.error('[EECA fallback]', error);
-        if (notice) { notice.textContent = 'Não foi possível consultar as notícias: ' + (error.message || error); notice.hidden = false; }
+        if (notice) { notice.textContent = 'Não foi possível consultar as notícias neste momento. Tente novamente em instantes.'; notice.hidden = false; }
         if (headline) {
           const title = headline.querySelector('h1'); const summary = headline.querySelector('p');
           if (title) title.textContent = 'Falha ao carregar notícias';
