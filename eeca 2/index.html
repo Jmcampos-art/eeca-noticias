@@ -4,7 +4,7 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
   <meta name="description" content="Portal oficial de notícias, projetos, rádio e participação da comunidade escolar EECA.">
-  <meta name="theme-color" content="#0b1220">
+  <meta name="theme-color" content="#10243a">
   <meta name="color-scheme" content="light dark">
   <meta property="og:type" content="website"><meta property="og:locale" content="pt_BR">
   <meta property="og:title" content="EECA Notícias"><meta property="og:description" content="Informação, projetos e participação da comunidade escolar."><meta property="og:image" content="favicon-512.png">
@@ -69,7 +69,12 @@
         const response = await fetch('https://eeca-noticia-97e28-default-rtdb.firebaseio.com/noticias.json', { cache: 'no-store' });
         if (!response.ok) throw new Error('Firebase respondeu HTTP ' + response.status);
         const data = await response.json();
+        const isArchivedCampaign = item => {
+          const content = [item?.titulo, item?.resumo, item?.texto, item?.categoria].join(' ').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
+          return content.includes('setembro amarelo') || content.includes('prevencao do suicidio');
+        };
         const items = Object.entries(data || {}).map(([id, item]) => ({ id, ...item }))
+          .filter(item => !isArchivedCampaign(item))
           .sort((a, b) => dateValue(b.data) - dateValue(a.data)).slice(0, 60);
         if (!items.length) throw new Error('O caminho noticias foi lido, mas não contém registros.');
         const featured = items[0];
@@ -223,15 +228,15 @@
         <div class="section-heading">
           <div>
             <span class="eyebrow">Cuidado e cidadania</span>
-            <h2 id="projects-title">Projetos que acolhem</h2>
+            <h2 id="projects-title">Projetos e iniciativas</h2>
           </div>
         </div>
         <div class="feature-grid-compact">
-          <article class="feature-card-compact feature-yellow">
-            <span class="feature-icon" aria-hidden="true">💛</span>
-            <h3>Setembro Amarelo</h3>
-            <p>Escuta, acolhimento e informação responsável.</p>
-            <button class="text-button" type="button" data-open="setembroDialog">Conhecer <span aria-hidden="true">→</span></button>
+          <article class="feature-card-compact">
+            <span class="feature-icon" aria-hidden="true">📚</span>
+            <h3>Projetos pedagógicos</h3>
+            <p>Acompanhe atividades, iniciativas e trabalhos desenvolvidos pelos estudantes.</p>
+            <a class="text-button" href="#noticias">Ver notícias <span aria-hidden="true">→</span></a>
           </article>
           <article class="feature-card-compact">
             <span class="feature-icon" aria-hidden="true">🤝</span>
@@ -309,7 +314,6 @@
 
   <!-- DIALOGS -->
   <dialog class="dialog" id="newsDialog" aria-labelledby="newsDialogTitle"><div class="dialog-shell dialog-wide"><button class="dialog-close" type="button" data-close aria-label="Fechar">×</button><article id="newsDetail"></article></div></dialog>
-  <dialog class="dialog" id="setembroDialog" aria-labelledby="setembroTitle"><div class="dialog-shell"><button class="dialog-close" type="button" data-close aria-label="Fechar">×</button><span class="dialog-icon" aria-hidden="true">💛</span><h2 id="setembroTitle">Setembro Amarelo</h2><p>Falar sobre saúde emocional com responsabilidade é um gesto de cuidado. Procure uma pessoa adulta de confiança e a equipe da escola quando precisar.</p><div class="callout"><strong>Em uma emergência</strong><p>Procure imediatamente os serviços de emergência da sua região ou uma pessoa responsável.</p></div></div></dialog>
   <dialog class="dialog" id="ouvidoriaDialog" aria-labelledby="ouvidoriaTitle"><form class="dialog-shell" id="feedbackForm"><button class="dialog-close" type="button" data-close aria-label="Fechar">×</button><span class="eyebrow">Canal de participação</span><h2 id="ouvidoriaTitle">Fale com a escola</h2><p class="muted">Seu relato será enviado para análise da equipe e não será publicado automaticamente.</p><label>Assunto<select name="tipo" required><option value="sugestao">Sugestão</option><option value="elogio">Elogio</option><option value="reclamacao">Relato ou reclamação</option></select></label><div class="form-row"><label>Nome <span>(opcional)</span><input name="nome" maxlength="80" autocomplete="name"></label><label>Turma <span>(opcional)</span><input name="turma" maxlength="40"></label></div><label>Título<input name="titulo" required minlength="5" maxlength="120"></label><label>Mensagem<textarea name="texto" required minlength="20" maxlength="2000" rows="6"></textarea><small><output data-count="texto">0</output>/2000</small></label><label class="file-label">Anexo de imagem <span>(opcional, JPG/PNG/WebP, até 5 MB)</span><input name="anexo" type="file" accept="image/jpeg,image/png,image/webp"></label><label class="check-label"><input type="checkbox" required> Confirmo que o relato é verdadeiro e respeita a privacidade de outras pessoas.</label><button class="button button-primary button-full" type="submit">Enviar para análise</button></form></dialog>
   <dialog class="dialog" id="radioDialog" aria-labelledby="radioFormTitle"><form class="dialog-shell" id="radioForm"><button class="dialog-close" type="button" data-close aria-label="Fechar">×</button><span class="eyebrow">Rádio EECA</span><h2 id="radioFormTitle">Peça uma música</h2><label>Seu nome<input name="solicitante" required maxlength="80" autocomplete="name"></label><label>Turma<input name="serieSolicitante" required maxlength="40"></label><label>Música e artista<input name="musica" required maxlength="160" placeholder="Ex.: Yellow — Coldplay"></label><label>Mensagem ou dedicatória <span>(opcional)</span><textarea name="mensagem" maxlength="300" rows="4"></textarea></label><button class="button button-primary button-full" type="submit">Enviar pedido</button></form></dialog>
   <dialog class="dialog" id="loginDialog" aria-labelledby="loginTitle"><form class="dialog-shell dialog-compact" id="loginForm"><button class="dialog-close" type="button" data-close aria-label="Fechar">×</button><span class="eyebrow">Acesso restrito</span><h2 id="loginTitle">Equipe EECA</h2><p class="muted">Entre com a conta institucional cadastrada no Firebase Authentication.</p><label>E-mail<input name="email" type="email" required autocomplete="username"></label><label>Senha<input name="password" type="password" required minlength="8" autocomplete="current-password"></label><button class="button button-primary button-full" type="submit">Entrar com segurança</button><button type="button" id="forgotPasswordBtn" class="text-button" style="margin-top: 15px; font-size: 0.9rem; background: none; border: none; color: var(--muted); cursor: pointer; width: 100%;">Esqueci minha senha</button></form></dialog>
