@@ -260,7 +260,7 @@ label small { display: block; text-align: right; }
   --success:#087a55;--danger:#b42332;--shadow:0 22px 55px rgba(16,36,58,.13);--shadow-sm:0 9px 28px rgba(16,36,58,.08);
   --radius:16px;--radius-sm:12px;--container:1240px;
 }
-[data-theme="dark"]{--bg:#0c1420;--surface:#121e2d;--surface-2:#1a293b;--text:#edf2f8;--muted:#a8b5c5;--line:#29394d;--navy:#080f19;--navy-2:#14243a;--brand:#7aa6cf;--brand-2:#9bc0e3;--brand-ink:#081522}
+:root[data-theme="dark"]{--bg:#0c1420;--surface:#121e2d;--surface-2:#1a293b;--text:#edf2f8;--muted:#a8b5c5;--line:#29394d;--navy:#080f19;--navy-2:#14243a;--brand:#7aa6cf;--brand-2:#9bc0e3;--brand-ink:#081522}
 body{background:var(--bg);letter-spacing:-.01em}
 .top-bar{background:#0a1727;color:#c3cfdd;padding:7px 0;letter-spacing:.025em}
 .top-bar-inner span:last-child{font-weight:600}
