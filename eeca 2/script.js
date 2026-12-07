@@ -311,17 +311,14 @@ function loadNews() {
   const timeoutId = setTimeout(() => {
     if (state.news.length === 0) {
       const grid = $('#newsGrid');
-      if (grid) {
-        grid.replaceChildren();
-        const errorMsg = document.createElement('p');
-        errorMsg.className = 'muted';
-        errorMsg.style.gridColumn = '1 / -1';
-        errorMsg.textContent = 'O servidor está demorando para responder. Verifique sua internet ou recarregue a página.';
-        grid.append(errorMsg);
-      }
-      showConnectionNotice('Não foi possível carregar as notícias agora.');
+      if (grid) grid.setAttribute('aria-busy', 'false');
+      renderNews();
+      setNewsHeadline('Conexão demorando para responder', 'O banco de dados ainda não respondeu. Confira sua conexão e tente novamente.');
+      const secondarySection = $('.secondary-news');
+      if (secondarySection) secondarySection.style.display = 'none';
+      showConnectionNotice('Não foi possível carregar as notícias. O Firebase não respondeu dentro do tempo esperado.');
     }
-  }, 5000);
+  }, 8000);
 
   onValue(query(ref(db, 'noticias'), limitToLast(60)), snapshot => {
     clearTimeout(timeoutId);
@@ -341,13 +338,34 @@ function loadNews() {
     renderNews();
   }, error => {
     clearTimeout(timeoutId);
-    console.error('Falha ao carregar notícias.', error);
-    if (!cached) {
-      state.news = [];
-      renderNews();
-      showConnectionNotice('Erro de conexão com o Firebase. Verifique as regras do banco de dados.');
+    console.error('Falha ao carregar notícias do Firebase:', error);
+    if (!cached) state.news = [];
+    const grid = $('#newsGrid');
+    if (grid) grid.setAttribute('aria-busy', 'false');
+    renderNews();
+    if (state.news.length === 0) {
+      setNewsHeadline('Não foi possível carregar as notícias', 'Verifique a conexão com o banco de dados e tente novamente.');
+      const secondarySection = $('.secondary-news');
+      if (secondarySection) secondarySection.style.display = 'none';
     }
+    showConnectionNotice(error?.message
+      ? `Falha ao consultar o Firebase: ${error.message}`
+      : 'Falha ao consultar o Firebase. Verifique as regras de leitura do caminho noticias.');
   });
+}
+
+function setNewsHeadline(title, description) {
+  const headline = $('#mainHeadline');
+  if (!headline) return;
+  headline.style.backgroundImage = 'linear-gradient(135deg, #183a63, #2c6daf)';
+  headline.style.cursor = 'default';
+  headline.onclick = null;
+  const category = headline.querySelector('.category');
+  const heading = headline.querySelector('h1');
+  const summary = headline.querySelector('p');
+  if (category) category.textContent = 'EECA Notícias';
+  if (heading) heading.textContent = title;
+  if (summary) summary.textContent = description;
 }
 
 function renderNews() {
@@ -375,7 +393,14 @@ function renderNews() {
   const emptyEl = $('#newsEmpty');
   if (emptyEl) emptyEl.hidden = items.length > 0;
 
-  if (items.length === 0) return;
+  if (items.length === 0) {
+    if (term.length === 0) {
+      setNewsHeadline('Nenhuma notícia publicada', 'As notícias da comunidade escolar aparecerão aqui assim que forem publicadas.');
+      const secondarySection = $('.secondary-news');
+      if (secondarySection) secondarySection.style.display = 'none';
+    }
+    return;
+  }
 
   if (term.length === 0) {
     const featured = items[0];
