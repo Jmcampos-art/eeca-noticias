@@ -13,6 +13,35 @@
   <link rel="preconnect" href="https://www.gstatic.com" crossorigin><link rel="stylesheet" href="style.css">
   
   <!-- Adicionado o 'defer' para garantir que o JS rode após o HTML -->
+  <script>
+    (() => {
+      const showBootError = (message) => {
+        const headline = document.getElementById('mainHeadline');
+        const title = headline?.querySelector('h1');
+        const summary = headline?.querySelector('p');
+        if (title) title.textContent = 'Falha ao iniciar o portal';
+        if (summary) summary.textContent = message;
+        const notice = document.getElementById('connectionNotice');
+        if (notice) { notice.textContent = message; notice.hidden = false; }
+        console.error('[EECA boot]', message);
+      };
+      window.addEventListener('error', (event) => {
+        if (event.target && event.target !== window) {
+          showBootError('Não foi possível carregar um arquivo do portal: ' + (event.target.src || event.target.href || 'recurso externo'));
+        } else if (event.message) {
+          showBootError('Erro JavaScript: ' + event.message);
+        }
+      }, true);
+      window.addEventListener('unhandledrejection', (event) => {
+        showBootError('Falha assíncrona: ' + (event.reason?.message || String(event.reason || 'erro desconhecido')));
+      });
+      window.setTimeout(() => {
+        if (!window.__eecaBootReady) {
+          showBootError('O JavaScript principal não terminou de iniciar. Verifique se script.js e os módulos Firebase foram carregados.');
+        }
+      }, 10000);
+    })();
+  </script>
   <script type="module" src="script.js" defer></script>
 </head>
 <body>
