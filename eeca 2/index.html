@@ -15,27 +15,186 @@
 </head>
 <body>
   <a class="skip-link" href="#conteudo">Pular para o conteúdo</a>
-  <header class="site-header" id="topo"><div class="container header-inner">
-    <a class="brand" href="#topo" aria-label="EECA Notícias, página inicial"><span class="brand-mark" aria-hidden="true">E</span><span><strong>EECA</strong><small>Notícias</small></span></a>
-    <nav class="desktop-nav" aria-label="Navegação principal"><a href="#noticias">Notícias</a><a href="#projetos">Projetos</a><a href="#radio">Rádio</a><a href="#participar">Participar</a></nav>
-    <div class="header-actions"><button class="icon-button" id="themeToggle" type="button" aria-label="Alternar tema" title="Alternar tema">☾</button><button class="button button-ghost" id="loginButton" type="button">Equipe</button><button class="icon-button menu-button" id="menuButton" type="button" aria-label="Abrir menu" aria-expanded="false" aria-controls="mobileNav">☰</button></div>
-  </div><nav class="mobile-nav" id="mobileNav" aria-label="Navegação móvel" hidden><a href="#noticias">Notícias</a><a href="#projetos">Projetos</a><a href="#radio">Rádio</a><a href="#participar">Participar</a></nav></header>
-  <main id="conteudo">
-    <section class="hero" aria-labelledby="hero-title"><div class="hero-glow" aria-hidden="true"></div><span class="hero-scribble scribble-one" aria-hidden="true">ABC</span><span class="hero-scribble scribble-two" aria-hidden="true">2 + 2 = 4</span><div class="container hero-grid">
-      <div class="hero-copy"><span class="eyebrow"><span class="status-dot"></span> O jornal da nossa escola</span><h1 id="hero-title">A escola acontece <span>aqui.</span><small>Todo mundo faz parte.</small></h1><p>Notícias, projetos, ideias e conquistas de quem vive a EECA todos os dias.</p><div class="hero-actions"><a class="button button-primary" href="#noticias">Ver o que está acontecendo</a><button class="button button-secondary" type="button" data-open="ouvidoriaDialog">Mandar uma ideia</button></div><dl class="hero-metrics" aria-label="Indicadores do portal"><div><dt id="newsCount">—</dt><dd>histórias publicadas</dd></div><div><dt>💡</dt><dd>ideias da comunidade</dd></div><div><dt>🏆</dt><dd>conquistas da EECA</dd></div></dl></div>
-      <aside class="school-board" aria-label="Mural da EECA"><span class="board-pin pin-left" aria-hidden="true"></span><span class="board-pin pin-right" aria-hidden="true"></span><div class="board-paper"><div class="board-heading"><span class="board-icon" aria-hidden="true">📌</span><div><p>Mural da EECA</p><span>recados • projetos • novidades</span></div><strong>2026</strong></div><div class="board-visual" aria-hidden="true"><span class="school-emoji">🏫</span><span class="doodle doodle-book">📚</span><span class="doodle doodle-pencil">✏️</span><span class="doodle doodle-star">⭐</span></div><div class="board-notes"><div class="paper-note note-blue"><span>HOJE</span><strong>Aprender juntos muda tudo.</strong></div><div class="paper-note note-yellow"><span>LEMBRETE</span><strong>Sua voz tem espaço aqui.</strong></div></div></div></aside>
-    </div></section>
-    <section class="section" id="noticias" aria-labelledby="news-title"><div class="container"><div class="section-heading"><div><span class="eyebrow">Acontece na EECA</span><h2 id="news-title">Últimas notícias</h2></div><label class="search"><span class="sr-only">Buscar notícias</span><span aria-hidden="true">⌕</span><input id="newsSearch" type="search" placeholder="Buscar por título ou assunto" autocomplete="off"></label></div><div class="notice" id="connectionNotice" role="status" hidden></div><div class="news-grid" id="newsGrid" aria-live="polite" aria-busy="true"><article class="skeleton"></article><article class="skeleton"></article><article class="skeleton"></article></div><div class="empty-state" id="newsEmpty" hidden><span aria-hidden="true">📰</span><h3>Nenhuma notícia encontrada</h3><p>Tente outro termo ou volte em breve.</p></div></div></section>
-    <section class="section section-tinted" id="projetos" aria-labelledby="projects-title"><div class="container"><div class="section-heading"><div><span class="eyebrow">Cuidado e cidadania</span><h2 id="projects-title">Projetos que acolhem</h2></div></div><div class="feature-grid">
-      <article class="feature-card feature-yellow"><span class="feature-icon" aria-hidden="true">💛</span><h3>Setembro Amarelo</h3><p>Escuta, acolhimento e informação responsável sobre saúde emocional.</p><button class="text-button" type="button" data-open="setembroDialog">Conhecer o projeto <span aria-hidden="true">→</span></button></article>
-      <article class="feature-card"><span class="feature-icon" aria-hidden="true">🤝</span><h3>Ouvidoria escolar</h3><p>Envie sugestões, elogios ou relatos em um canal organizado e respeitoso.</p><button class="text-button" type="button" data-open="ouvidoriaDialog">Enviar mensagem <span aria-hidden="true">→</span></button></article>
-      <article class="feature-card"><span class="feature-icon" aria-hidden="true">📡</span><h3>Rádio EECA</h3><p>Peça uma música ou envie uma dedicatória para a comunidade escolar.</p><button class="text-button" type="button" data-open="radioDialog">Fazer pedido <span aria-hidden="true">→</span></button></article>
-    </div></div></section>
-    <section class="section" id="radio" aria-labelledby="radio-title"><div class="container radio-panel"><div><span class="eyebrow">No ar</span><h2 id="radio-title">Rádio EECA</h2><p>Uma trilha sonora escolhida pela comunidade, com curadoria da equipe escolar.</p><button class="button button-primary" type="button" data-open="radioDialog">Pedir uma música</button></div><div class="schedule"><div class="schedule-head"><h3>Próximas da programação</h3><span id="scheduleDate"></span></div><ol id="scheduleList"><li class="muted">Carregando programação…</li></ol></div></div></section>
-    <section class="section cta-section" id="participar" aria-labelledby="cta-title"><div class="container cta-card"><div><span class="eyebrow">Sua voz importa</span><h2 id="cta-title">Ajude a construir a escola que queremos.</h2><p>Compartilhe ideias, reconheça boas iniciativas ou envie um relato para a equipe.</p></div><button class="button button-light" type="button" data-open="ouvidoriaDialog">Participar agora</button></div></section>
-  </main>
-  <footer class="site-footer"><div class="container footer-grid"><div class="brand footer-brand"><span class="brand-mark" aria-hidden="true">E</span><span><strong>EECA</strong><small>Notícias</small></span></div><p>Portal de comunicação e participação da comunidade escolar.</p><nav aria-label="Links do rodapé"><a href="#noticias">Notícias</a><a href="#projetos">Projetos</a><button type="button" data-open="privacyDialog">Privacidade</button></nav></div><div class="container footer-bottom"><span>© <span id="currentYear"></span> EECA</span><span>Feito com cuidado para a comunidade escolar.</span></div></footer>
+  
+  <!-- HEADER PROFISSIONAL -->
+  <header class="site-header" id="topo">
+    <div class="top-bar">
+      <div class="container top-bar-inner">
+        <span id="currentDate"></span>
+        <span>Portal da Comunidade Escolar</span>
+      </div>
+    </div>
+    <div class="container header-inner">
+      <a class="brand" href="#topo" aria-label="EECA Notícias, página inicial">
+        <span class="brand-mark" aria-hidden="true">E</span>
+        <span><strong>EECA</strong><small>Notícias</small></span>
+      </a>
+      <nav class="desktop-nav" aria-label="Navegação principal">
+        <a href="#noticias">Notícias</a>
+        <a href="#projetos">Projetos</a>
+        <a href="#radio">Rádio</a>
+        <a href="#participar">Participar</a>
+      </nav>
+      <div class="header-actions">
+        <button class="icon-button" id="themeToggle" type="button" aria-label="Alternar tema" title="Alternar tema">☾</button>
+        <button class="button button-ghost" id="loginButton" type="button">Equipe</button>
+        <button class="icon-button menu-button" id="menuButton" type="button" aria-label="Abrir menu" aria-expanded="false" aria-controls="mobileNav">☰</button>
+      </div>
+    </div>
+    <nav class="mobile-nav" id="mobileNav" aria-label="Navegação móvel" hidden>
+      <a href="#noticias">Notícias</a><a href="#projetos">Projetos</a><a href="#radio">Rádio</a><a href="#participar">Participar</a>
+    </nav>
+  </header>
 
+  <main id="conteudo">
+    <!-- HERO DE MANCHETE (ESTILO PORTAL) -->
+    <section class="hero-portal" aria-labelledby="hero-title">
+      <div class="container hero-grid-portal">
+        <!-- Manchete Principal (Preenchida via JS) -->
+        <div id="mainHeadline" class="main-headline" style="background-image: url('https://placehold.co/800x500/e0e0e0/666?text=Carregando...');">
+          <div class="main-headline-content">
+            <span class="category">Destaque</span>
+            <h1 id="hero-title">A escola acontece aqui.</h1>
+            <p>Todo mundo faz parte. Notícias, projetos e conquistas da EECA.</p>
+          </div>
+        </div>
+        
+        <!-- Notícias Secundárias (Preenchida via JS) -->
+        <div class="secondary-news">
+          <h2 class="secondary-title">Últimas do dia</h2>
+          <div id="secondaryNewsList" class="secondary-list">
+            <!-- Skeleton -->
+            <div class="news-item skeleton-secondary"></div>
+            <div class="news-item skeleton-secondary"></div>
+            <div class="news-item skeleton-secondary"></div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- SEÇÃO DE NOTÍCIAS -->
+    <section class="section section-news-portal" id="noticias" aria-labelledby="news-title">
+      <div class="container">
+        <div class="section-heading">
+          <div>
+            <span class="eyebrow">Acontece na EECA</span>
+            <h2 id="news-title">Últimas notícias</h2>
+          </div>
+          <label class="search">
+            <span class="sr-only">Buscar notícias</span>
+            <span aria-hidden="true">⌕</span>
+            <input id="newsSearch" type="search" placeholder="Buscar por título ou assunto" autocomplete="off">
+          </label>
+        </div>
+        <div class="notice" id="connectionNotice" role="status" hidden></div>
+        
+        <!-- GRID DE NOTÍCIAS (JS vai preencher) -->
+        <div class="news-grid-portal" id="newsGrid" aria-live="polite" aria-busy="true">
+          <article class="news-card-portal skeleton"></article>
+          <article class="news-card-portal skeleton"></article>
+          <article class="news-card-portal skeleton"></article>
+        </div>
+        
+        <div class="empty-state" id="newsEmpty" hidden>
+          <span aria-hidden="true">📰</span>
+          <h3>Nenhuma notícia encontrada</h3>
+          <p>Tente outro termo ou volte em breve.</p>
+        </div>
+      </div>
+    </section>
+
+    <!-- PROJETOS E MURAL (LATERAL/COMPACTO) -->
+    <section class="section section-tinted" id="projetos" aria-labelledby="projects-title">
+      <div class="container">
+        <div class="section-heading">
+          <div>
+            <span class="eyebrow">Cuidado e cidadania</span>
+            <h2 id="projects-title">Projetos que acolhem</h2>
+          </div>
+        </div>
+        <div class="feature-grid-compact">
+          <article class="feature-card-compact feature-yellow">
+            <span class="feature-icon" aria-hidden="true">💛</span>
+            <h3>Setembro Amarelo</h3>
+            <p>Escuta, acolhimento e informação responsável.</p>
+            <button class="text-button" type="button" data-open="setembroDialog">Conhecer <span aria-hidden="true">→</span></button>
+          </article>
+          <article class="feature-card-compact">
+            <span class="feature-icon" aria-hidden="true">🤝</span>
+            <h3>Ouvidoria escolar</h3>
+            <p>Envie sugestões, elogios ou relatos.</p>
+            <button class="text-button" type="button" data-open="ouvidoriaDialog">Enviar <span aria-hidden="true">→</span></button>
+          </article>
+          <article class="feature-card-compact">
+            <span class="feature-icon" aria-hidden="true">📡</span>
+            <h3>Rádio EECA</h3>
+            <p>Peça uma música ou envie uma dedicatória.</p>
+            <button class="text-button" type="button" data-open="radioDialog">Pedir <span aria-hidden="true">→</span></button>
+          </article>
+          <!-- Mural Compacto -->
+          <article class="feature-card-compact feature-mural">
+            <span class="feature-icon" aria-hidden="true">📌</span>
+            <h3>Mural da EECA</h3>
+            <p>Aprender juntos muda tudo. Sua voz tem espaço aqui.</p>
+            <div class="mural-tag">2026</div>
+          </article>
+        </div>
+      </div>
+    </section>
+
+    <!-- RÁDIO -->
+    <section class="section" id="radio" aria-labelledby="radio-title">
+      <div class="container radio-panel">
+        <div>
+          <span class="eyebrow">No ar</span>
+          <h2 id="radio-title">Rádio EECA</h2>
+          <p>Uma trilha sonora escolhida pela comunidade, com curadoria da equipe escolar.</p>
+          <button class="button button-primary" type="button" data-open="radioDialog">Pedir uma música</button>
+        </div>
+        <div class="schedule">
+          <div class="schedule-head">
+            <h3>Próximas da programação</h3>
+            <span id="scheduleDate"></span>
+          </div>
+          <ol id="scheduleList"><li class="muted">Carregando programação…</li></ol>
+        </div>
+      </div>
+    </section>
+
+    <!-- CTA -->
+    <section class="section cta-section" id="participar" aria-labelledby="cta-title">
+      <div class="container cta-card">
+        <div>
+          <span class="eyebrow">Sua voz importa</span>
+          <h2 id="cta-title">Ajude a construir a escola que queremos.</h2>
+          <p>Compartilhe ideias, reconheça boas iniciativas ou envie um relato para a equipe.</p>
+        </div>
+        <button class="button button-light" type="button" data-open="ouvidoriaDialog">Participar agora</button>
+      </div>
+    </section>
+  </main>
+
+  <!-- FOOTER -->
+  <footer class="site-footer">
+    <div class="container footer-grid">
+      <div class="brand footer-brand">
+        <span class="brand-mark" aria-hidden="true">E</span>
+        <span><strong>EECA</strong><small>Notícias</small></span>
+      </div>
+      <p>Portal de comunicação e participação da comunidade escolar.</p>
+      <nav aria-label="Links do rodapé">
+        <a href="#noticias">Notícias</a>
+        <a href="#projetos">Projetos</a>
+        <button type="button" data-open="privacyDialog">Privacidade</button>
+      </nav>
+    </div>
+    <div class="container footer-bottom">
+      <span>© <span id="currentYear"></span> EECA</span>
+      <span>Feito com cuidado para a comunidade escolar.</span>
+    </div>
+  </footer>
+
+  <!-- DIALOGS (Mantidos iguais) -->
   <dialog class="dialog" id="newsDialog" aria-labelledby="newsDialogTitle"><div class="dialog-shell dialog-wide"><button class="dialog-close" type="button" data-close aria-label="Fechar">×</button><article id="newsDetail"></article></div></dialog>
   <dialog class="dialog" id="setembroDialog" aria-labelledby="setembroTitle"><div class="dialog-shell"><button class="dialog-close" type="button" data-close aria-label="Fechar">×</button><span class="dialog-icon" aria-hidden="true">💛</span><h2 id="setembroTitle">Setembro Amarelo</h2><p>Falar sobre saúde emocional com responsabilidade é um gesto de cuidado. Procure uma pessoa adulta de confiança e a equipe da escola quando precisar.</p><div class="callout"><strong>Em uma emergência</strong><p>Procure imediatamente os serviços de emergência da sua região ou uma pessoa responsável.</p></div></div></dialog>
   <dialog class="dialog" id="ouvidoriaDialog" aria-labelledby="ouvidoriaTitle"><form class="dialog-shell" id="feedbackForm"><button class="dialog-close" type="button" data-close aria-label="Fechar">×</button><span class="eyebrow">Canal de participação</span><h2 id="ouvidoriaTitle">Fale com a escola</h2><p class="muted">Seu relato será enviado para análise da equipe e não será publicado automaticamente.</p><label>Assunto<select name="tipo" required><option value="sugestao">Sugestão</option><option value="elogio">Elogio</option><option value="reclamacao">Relato ou reclamação</option></select></label><div class="form-row"><label>Nome <span>(opcional)</span><input name="nome" maxlength="80" autocomplete="name"></label><label>Turma <span>(opcional)</span><input name="turma" maxlength="40"></label></div><label>Título<input name="titulo" required minlength="5" maxlength="120"></label><label>Mensagem<textarea name="texto" required minlength="20" maxlength="2000" rows="6"></textarea><small><output data-count="texto">0</output>/2000</small></label><label class="file-label">Anexo de imagem <span>(opcional, JPG/PNG/WebP, até 5 MB)</span><input name="anexo" type="file" accept="image/jpeg,image/png,image/webp"></label><label class="check-label"><input type="checkbox" required> Confirmo que o relato é verdadeiro e respeita a privacidade de outras pessoas.</label><button class="button button-primary button-full" type="submit">Enviar para análise</button></form></dialog>
