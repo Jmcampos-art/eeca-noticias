@@ -59,6 +59,15 @@ function timestamp(value) {
   return Number.isFinite(parsed) ? parsed : 0;
 }
 
+function isArchivedCampaign(item) {
+  const content = [item?.titulo, item?.resumo, item?.texto, item?.categoria]
+    .join(' ')
+    .normalize('NFD')
+    .replace(/[\u0300-\u036f]/g, '')
+    .toLocaleLowerCase('pt-BR');
+  return content.includes('setembro amarelo') || content.includes('prevencao do suicidio');
+}
+
 function safeImageUrl(value) {
   try {
     const url = new URL(value, location.href);
@@ -375,7 +384,7 @@ function renderNews() {
   const searchEl = $('#newsSearch');
   const term = searchEl ? searchEl.value.trim().toLocaleLowerCase('pt-BR') : '';
   
-  const items = state.news.filter(item => [item.titulo, item.resumo, item.texto, item.categoria].some(value => String(value || '').toLocaleLowerCase('pt-BR').includes(term)));
+  const items = state.news.filter(item => !isArchivedCampaign(item) && [item.titulo, item.resumo, item.texto, item.categoria].some(value => String(value || '').toLocaleLowerCase('pt-BR').includes(term)));
   
   if (term.length > 0) {
     if (mainHeadline) mainHeadline.style.display = 'none';
