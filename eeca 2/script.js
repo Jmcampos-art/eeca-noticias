@@ -103,6 +103,12 @@ function closeDialog(dialog) {
 }
 
 function initializeShell() {
+  // 1. DATA NO TOPO
+  const dateEl = document.getElementById('currentDate');
+  if (dateEl) {
+    dateEl.textContent = new Intl.DateTimeFormat('pt-BR', { weekday: 'long', day: '2-digit', month: 'long', year: 'numeric' }).format(new Date());
+  }
+
   $('#currentYear').textContent = new Date().getFullYear();
   const savedTheme = localStorage.getItem('eeca-theme');
   if (savedTheme === 'dark' || (!savedTheme && matchMedia('(prefers-color-scheme: dark)').matches)) document.documentElement.dataset.theme = 'dark';
@@ -167,7 +173,8 @@ function loadNews() {
   onValue(query(ref(db, 'noticias'), limitToLast(60)), snapshot => {
     const value = snapshot.val() || {};
     state.news = Object.entries(value).map(([id, item]) => ({ id, ...item })).sort((a, b) => timestamp(b.data) - timestamp(a.data));
-    $('#newsCount').textContent = state.news.length;
+    const countEl = $('#newsCount');
+    if (countEl) countEl.textContent = state.news.length;
     $('#newsGrid').setAttribute('aria-busy', 'false');
     $('#connectionNotice').hidden = true;
     renderNews();
@@ -182,30 +189,150 @@ function loadNews() {
 
 function renderNews() {
   const grid = $('#newsGrid');
+  const mainHeadline = $('#mainHeadline');
+  const secondaryList = $('#secondaryNewsList');
   const term = $('#newsSearch').value.trim().toLocaleLowerCase('pt-BR');
+  
   const items = state.news.filter(item => [item.titulo, item.resumo, item.texto, item.categoria].some(value => String(value || '').toLocaleLowerCase('pt-BR').includes(term)));
+  
+  // Se estiver buscando, esconde a manchete e a lista secundária, e mostra só o grid
+  if (term.length > 0) {
+    if (mainHeadline) mainHeadline.style.display = 'none';
+    const secondarySection = $('.secondary-news');
+    if (secondarySection) secondarySection.style.display = 'none';
+  } else {
+    if (mainHeadline) mainHeadline.style.display = 'flex';
+    const secondarySection = $('.secondary-news');
+    if (secondarySection) secondarySection.style.display = 'flex';
+  }
+
+  // 1. Limpa tudo
   grid.replaceChildren();
+  if (secondaryList) secondaryList.replaceChildren();
   $('#newsEmpty').hidden = items.length > 0;
-  for (const item of items) grid.append(createNewsCard(item));
+
+  if (items.length === 0) return;
+
+  // 2. Configura Manchete e Lista Secundária (apenas se não houver busca ativa)
+  if (term.length === 0) {
+    const featured = items[0];
+    if (mainHeadline) {
+      const image = safeImageUrl(featured.imagem);
+      mainHeadline.style.backgroundImage = image ? `url('${image}')` : `linear-gradient(135deg, #183a63, #2c6daf)`;
+      mainHeadline.querySelector('.category').textContent = normalizeText(featured.categoria || 'Destaque', 40);
+      mainHeadline.querySelector('h1').textContent = normalizeText(featured.titulo, 140);
+      mainHeadline.querySelector('p').textContent = normalizeText(featured.resumo || featured.texto, 160);
+      mainHeadline.onclick = () => showNews(featured);
+      mainHeadline.style.cursor = 'pointer';
+    }
+
+    const secondaryItems = items.slice(1, 4);
+    if (secondaryList) {
+      secondaryItems.forEach(item => {
+        secondaryList.append(createSecondaryItem(item));
+      });
+    }
+
+    // Adiciona as notícias restantes ao grid (ou todas, se preferir)
+    const gridItems = items.slice(1); 
+    for (const item of gridItems) grid.append(createNewsCard(item));
+    
+    // Se só tiver 1 notícia, coloca ela no grid também para não ficar vazio
+    if (gridItems.length === 0) {
+      grid.append(createNewsCard(featured));
+    }
+
+  } else {
+    // Se estiver buscando, mostra tudo no grid
+    for (const item of items) grid.append(createNewsCard(item));
+  }
+}
+
+function createSecondaryItem(item) {
+  const a = document.createElement('a');
+  a.href = '#';
+  a.className = 'news-item';
+  a.onclick = (e) => { e.preventDefault(); showNews(item); };
+
+  const img = document.createElement('img');
+  const image = safeImageUrl(item.imagem);
+  if (image) {
+    img.src = image;
+    img.alt = '';
+    img.loading = 'lazy';
+    img.addEventListener('error', () => img.remove(), { once: true });
+  } else {
+    img.style.display = 'none'; // Esconde se não tiver imagem
+  }
+
+  const content = document.createElement('div');
+  content.className = 'news-item-content';
+
+  const title = document.createElement('h3');
+  title.textContent = normalizeText(item.titulo, 140);
+
+  const meta = document.createElement('span');
+  meta.className = 'meta';
+  meta.textContent = `${normalizeText(item.categoria || 'Notícias', 40)} • ${formatDate(item.data)}`;
+
+  content.append(title, meta);
+  if (image) a.append(img, content);
+  else a.append(content);
+
+  return a;
 }
 
 function createNewsCard(item) {
   const article = document.createElement('article');
-  article.className = 'news-card';
+  article.className = 'news-card-portal';
+  article.onclick = () => showNews(item); // Torna o card inteiro clicável
+  article.style.cursor = 'pointer';
+
   const image = safeImageUrl(item.imagem);
   if (image) {
-    const img = document.createElement('img'); img.className = 'news-image'; img.src = image; img.alt = ''; img.loading = 'lazy'; img.decoding = 'async'; img.addEventListener('error', () => img.replaceWith(imagePlaceholder()), { once: true }); article.append(img);
+    const img = document.createElement('img');
+    img.className = 'news-image';
+    img.src = image;
+    img.alt = '';
+    img.loading = 'lazy';
+    img.decoding = 'async';
+    img.addEventListener('error', () => img.replaceWith(imagePlaceholder()), { once: true });
+    article.append(img);
   } else {
     article.append(imagePlaceholder());
   }
-  const body = document.createElement('div'); body.className = 'news-body';
-  const meta = document.createElement('div'); meta.className = 'news-meta';
-  const chip = document.createElement('span'); chip.className = 'chip'; chip.textContent = normalizeText(item.categoria || 'Notícias', 40);
-  const time = document.createElement('time'); time.dateTime = new Date(timestamp(item.data) || Date.now()).toISOString(); time.textContent = formatDate(item.data);
-  const title = document.createElement('h3'); title.textContent = normalizeText(item.titulo || 'Notícia', 140);
-  const summary = document.createElement('p'); summary.textContent = normalizeText(item.resumo || item.texto, 240);
-  const button = document.createElement('button'); button.className = 'text-button'; button.type = 'button'; button.textContent = 'Ler notícia →'; button.addEventListener('click', () => showNews(item));
-  meta.append(chip, time); body.append(meta, title, summary, button); article.append(body); return article;
+
+  const body = document.createElement('div');
+  body.className = 'card-content';
+
+  const meta = document.createElement('div');
+  meta.className = 'meta';
+
+  const chip = document.createElement('span');
+  chip.className = 'chip';
+  chip.textContent = normalizeText(item.categoria || 'Notícias', 40);
+
+  const time = document.createElement('time');
+  time.dateTime = new Date(timestamp(item.data) || Date.now()).toISOString();
+  time.textContent = formatDate(item.data);
+
+  const title = document.createElement('h3');
+  title.textContent = normalizeText(item.titulo || 'Notícia', 140);
+
+  const summary = document.createElement('p');
+  summary.textContent = normalizeText(item.resumo || item.texto, 160);
+
+  const button = document.createElement('button');
+  button.className = 'text-button';
+  button.type = 'button';
+  button.innerHTML = 'Ler notícia <span aria-hidden="true">→</span>';
+  button.addEventListener('click', (e) => { e.stopPropagation(); showNews(item); });
+
+  meta.append(chip, time);
+  body.append(meta, title, summary, button);
+  article.append(body);
+
+  return article;
 }
 
 function showNews(item) {
@@ -290,101 +417,4 @@ async function submitRadioRequest(event) {
 }
 
 function loadSchedule() {
-  const date = new Date(); const key = `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, '0')}-${String(date.getDate()).padStart(2, '0')}`;
-  $('#scheduleDate').textContent = new Intl.DateTimeFormat('pt-BR', { weekday: 'long', day: '2-digit', month: 'short' }).format(date);
-  onValue(ref(db, `radio_programacao/${key}`), snapshot => {
-    const list = $('#scheduleList'); list.replaceChildren(); const tracks = Object.values(snapshot.val() || {}).slice(0, 5);
-    if (!tracks.length) { const empty = document.createElement('li'); empty.className = 'muted'; empty.textContent = 'A programação de hoje será divulgada em breve.'; list.append(empty); return; }
-    tracks.forEach((track, index) => { const li = document.createElement('li'); const number = document.createElement('span'); number.className = 'track-number'; number.textContent = String(index + 1).padStart(2, '0'); const wrap = document.createElement('div'); const title = document.createElement('div'); title.className = 'track-title'; title.textContent = normalizeText(track.musica, 160); const meta = document.createElement('div'); meta.className = 'track-meta'; meta.textContent = `Pedido de ${normalizeText(track.solicitante || 'comunidade', 80)}`; const type = document.createElement('span'); type.className = 'track-meta'; type.textContent = track.tipo === 'dedicatoria' ? 'Dedicatória' : 'Música'; wrap.append(title, meta); li.append(number, wrap, type); list.append(li); });
-  }, () => { $('#scheduleList').textContent = 'Programação temporariamente indisponível.'; });
-}
-
-async function loginAdmin(event) {
-  event.preventDefault(); const form = event.currentTarget; setBusy(form, true, 'Verificando…');
-  const data = new FormData(form);
-  try {
-    state.authTransition = true;
-    await signOut(auth); const credential = await signInWithEmailAndPassword(auth, normalizeText(data.get('email'), 200), String(data.get('password') || ''));
-    const token = await credential.user.getIdTokenResult(true); const role = token.claims.role;
-    if (!ADMIN_ROLES.has(role)) { await signOut(auth); throw new Error('Esta conta não possui permissão administrativa.'); }
-    state.role = role; state.user = credential.user; updateIdentity(); form.reset(); closeDialog($('#loginDialog')); openAdmin(); toast('Acesso autorizado.', 'success');
-  } catch (error) { console.error(error); toast(error.message?.includes('permissão') ? error.message : 'E-mail ou senha inválidos.', 'error'); }
-  finally { state.authTransition = false; if (!auth.currentUser) signInAnonymously(auth).catch(() => {}); setBusy(form, false); }
-}
-
-async function logoutAdmin() {
-  state.adminStops.splice(0).forEach(stop => stop());
-  await signOut(auth); closeDialog($('#adminDialog')); toast('Sessão encerrada.', 'success');
-}
-
-function openAdmin() {
-  if (!ADMIN_ROLES.has(state.role)) return openDialog('loginDialog');
-  state.adminStops.splice(0).forEach(stop => stop());
-  state.adminStops.push(onValue(query(ref(db, 'reclamacoes_pendentes'), limitToLast(100)), snapshot => renderInbox(snapshot.val() || {}), () => { $('#inboxList').textContent = 'Sem permissão para carregar a caixa de entrada.'; }));
-  state.adminStops.push(onValue(query(ref(db, 'radio_musicas'), limitToLast(100)), snapshot => renderRequests(snapshot.val() || {}), () => { $('#requestList').textContent = 'Sem permissão para carregar pedidos.'; }));
-  openDialog('adminDialog');
-}
-
-function switchAdminTab(name) {
-  $$('.admin-tabs [data-tab]').forEach(tab => tab.setAttribute('aria-selected', String(tab.dataset.tab === name)));
-  $$('[data-panel]').forEach(panel => panel.hidden = panel.dataset.panel !== name);
-}
-
-async function publishNews(event) {
-  event.preventDefault(); const form = event.currentTarget;
-  if (!ADMIN_ROLES.has(state.role)) return toast('Sessão administrativa necessária.', 'error');
-  setBusy(form, true, 'Publicando…'); let upload = null;
-  try {
-    const data = new FormData(form); upload = await uploadImage(data.get('imagem'), 'news');
-    await push(ref(db, 'noticias'), { titulo: normalizeText(data.get('titulo'), 140), categoria: normalizeText(data.get('categoria'), 40), resumo: normalizeText(data.get('resumo'), 240), texto: normalizeText(data.get('texto'), 10000), imagem: upload.url, imagemPath: upload.path, data: serverTimestamp(), autorUid: state.user.uid });
-    form.reset(); toast('Notícia publicada.', 'success');
-  } catch (error) { console.error(error); if (upload?.path) deleteObject(storageRef(storage, upload.path)).catch(() => {}); toast(error.message || 'Falha ao publicar.', 'error'); }
-  finally { setBusy(form, false); }
-}
-
-async function deleteNews(item) {
-  if (!ADMIN_ROLES.has(state.role) || !confirm('Excluir esta notícia permanentemente?')) return;
-  try {
-    await remove(ref(db, `noticias/${item.id}`)); await remove(ref(db, `comentarios_noticias/${item.id}`));
-    if (item.imagemPath) await deleteObject(storageRef(storage, item.imagemPath)).catch(() => {});
-    closeDialog($('#newsDialog')); toast('Notícia excluída.', 'success');
-  } catch (error) { console.error(error); toast('Não foi possível excluir.', 'error'); }
-}
-
-function renderInbox(data) {
-  const list = $('#inboxList'); list.replaceChildren();
-  const items = Object.entries(data).map(([id, value]) => ({ id, ...value })).sort((a, b) => timestamp(b.data) - timestamp(a.data));
-  if (!items.length) { list.textContent = 'Nenhuma mensagem pendente.'; return; }
-  items.forEach(item => {
-    const card = document.createElement('article'); card.className = 'admin-item';
-    const head = document.createElement('div'); head.className = 'admin-item-head'; const title = document.createElement('h3'); title.textContent = `${normalizeText(item.tipo, 20)} • ${normalizeText(item.titulo, 120)}`; const time = document.createElement('time'); time.textContent = formatDate(item.data, true); head.append(title, time);
-    const author = document.createElement('small'); author.textContent = `${normalizeText(item.nome || 'Anônimo', 80)}${item.turma ? ` • ${normalizeText(item.turma, 40)}` : ''}`;
-    const body = document.createElement('p'); body.textContent = normalizeText(item.texto, 2000);
-    const actions = document.createElement('div'); actions.className = 'admin-item-actions'; const archive = actionButton('Arquivar', 'approve', () => archiveInbox(item)); const discard = actionButton('Excluir', 'danger', () => discardInbox(item)); actions.append(archive, discard); card.append(head, author, body, actions); list.append(card);
-  });
-}
-
-function renderRequests(data) {
-  const list = $('#requestList'); list.replaceChildren(); const items = Object.entries(data).map(([id, value]) => ({ id, ...value })).sort((a, b) => timestamp(b.data) - timestamp(a.data));
-  if (!items.length) { list.textContent = 'Nenhum pedido recebido.'; return; }
-  items.forEach(item => { const card = document.createElement('article'); card.className = 'admin-item'; const head = document.createElement('div'); head.className = 'admin-item-head'; const title = document.createElement('h3'); title.textContent = normalizeText(item.musica, 160); const status = document.createElement('span'); status.className = 'chip'; status.textContent = normalizeText(item.status || 'pendente', 20); head.append(title, status); const body = document.createElement('p'); body.textContent = `${normalizeText(item.solicitante, 80)} • ${normalizeText(item.serieSolicitante, 40)}${item.mensagem ? `\n${normalizeText(item.mensagem, 300)}` : ''}`; const actions = document.createElement('div'); actions.className = 'admin-item-actions'; actions.append(actionButton('Aprovar', 'approve', () => updateRequest(item.id, 'aprovada')), actionButton('Negar', 'danger', () => updateRequest(item.id, 'negada'))); card.append(head, body, actions); list.append(card); });
-}
-
-function actionButton(label, className, handler) { const button = document.createElement('button'); button.type = 'button'; button.className = `small-button ${className}`; button.textContent = label; button.addEventListener('click', handler); return button; }
-
-async function archiveInbox(item) {
-  try { const archived = { ...item }; delete archived.id; archived.arquivadoEm = serverTimestamp(); archived.arquivadoPor = state.user.uid; await set(ref(db, `mensagens_arquivadas/${item.id}`), archived); await remove(ref(db, `reclamacoes_pendentes/${item.id}`)); toast('Mensagem arquivada.', 'success'); } catch (error) { console.error(error); toast('Falha ao arquivar.', 'error'); }
-}
-
-async function discardInbox(item) {
-  if (!confirm('Excluir esta mensagem permanentemente?')) return;
-  try { await remove(ref(db, `reclamacoes_pendentes/${item.id}`)); if (item.anexoPath) await deleteObject(storageRef(storage, item.anexoPath)).catch(() => {}); toast('Mensagem excluída.', 'success'); } catch (error) { console.error(error); toast('Falha ao excluir.', 'error'); }
-}
-
-async function updateRequest(id, status) {
-  try { await update(ref(db, `radio_musicas/${id}`), { status, moderadoEm: serverTimestamp(), moderadoPor: state.user.uid }); toast(`Pedido ${status}.`, 'success'); } catch (error) { console.error(error); toast('Falha ao atualizar o pedido.', 'error'); }
-}
-
-initializeShell();
-loadNews();
-loadSchedule();
+  const date = new Date(); const key = `${date.getFullYear
