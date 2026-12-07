@@ -132,7 +132,8 @@ function initializeShell() {
   if (yearEl) yearEl.textContent = new Date().getFullYear();
   
   const savedTheme = localStorage.getItem('eeca-theme');
-  if (savedTheme === 'dark' || (!savedTheme && matchMedia('(prefers-color-scheme: dark)').matches)) document.documentElement.dataset.theme = 'dark';
+  // O portal inicia em modo claro; a preferência escura só é aplicada quando escolhida pelo usuário.
+  document.documentElement.dataset.theme = savedTheme === 'dark' ? 'dark' : 'light';
   
   const themeToggle = $('#themeToggle');
   if (themeToggle) {
@@ -357,9 +358,7 @@ function loadNews() {
       const secondarySection = $('.secondary-news');
       if (secondarySection) secondarySection.style.display = 'none';
     }
-    showConnectionNotice(error?.message
-      ? `Falha ao consultar o Firebase: ${error.message}`
-      : 'Falha ao consultar o Firebase. Verifique as regras de leitura do caminho noticias.');
+    showConnectionNotice('Não foi possível atualizar as notícias agora. Tente novamente em instantes.');
   });
 }
 
