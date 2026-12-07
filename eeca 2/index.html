@@ -43,6 +43,90 @@
     })();
   </script>
   <script type="module" src="script.js" defer></script>
+  <script>
+    // Fallback independente do SDK: mantém as notícias públicas visíveis mesmo se
+    // o módulo Firebase não conseguir inicializar no navegador.
+    window.setTimeout(async () => {
+      if (window.__eecaBootReady) return;
+      const headline = document.getElementById('mainHeadline');
+      const grid = document.getElementById('newsGrid');
+      const secondary = document.getElementById('secondaryNewsList');
+      const notice = document.getElementById('connectionNotice');
+      const safeText = (value, max) => String(value || '').trim().slice(0, max);
+      const dateValue = value => {
+        const n = typeof value === 'number' ? value : Date.parse(value || '');
+        return Number.isFinite(n) ? n : 0;
+      };
+      const dateLabel = value => {
+        const n = dateValue(value);
+        return n ? new Intl.DateTimeFormat('pt-BR', { dateStyle: 'medium' }).format(new Date(n)) : 'Data não informada';
+      };
+      const makeImage = value => {
+        try { const u = new URL(value, location.href); return ['https:', 'http:'].includes(u.protocol) ? u.href : ''; }
+        catch (_) { return ''; }
+      };
+      try {
+        const response = await fetch('https://eeca-noticia-97e28-default-rtdb.firebaseio.com/noticias.json', { cache: 'no-store' });
+        if (!response.ok) throw new Error('Firebase respondeu HTTP ' + response.status);
+        const data = await response.json();
+        const items = Object.entries(data || {}).map(([id, item]) => ({ id, ...item }))
+          .sort((a, b) => dateValue(b.data) - dateValue(a.data)).slice(0, 60);
+        if (!items.length) throw new Error('O caminho noticias foi lido, mas não contém registros.');
+        const featured = items[0];
+        if (headline) {
+          const image = makeImage(featured.imagem);
+          headline.style.backgroundImage = image ? 'url("' + image.replace(/"/g, '%22') + '")' : 'linear-gradient(135deg,#183a63,#2c6daf)';
+          const category = headline.querySelector('.category');
+          const title = headline.querySelector('h1');
+          const summary = headline.querySelector('p');
+          if (category) category.textContent = safeText(featured.categoria, 40) || 'Destaque';
+          if (title) title.textContent = safeText(featured.titulo, 140) || 'Notícia da EECA';
+          if (summary) summary.textContent = safeText(featured.resumo || featured.texto, 180);
+          headline.style.cursor = 'default';
+        }
+        if (secondary) {
+          secondary.replaceChildren();
+          items.slice(1, 4).forEach(item => {
+            const a = document.createElement('a'); a.className = 'news-item'; a.href = '#noticias';
+            const imageUrl = makeImage(item.imagem);
+            if (imageUrl) { const img = document.createElement('img'); img.src = imageUrl; img.alt = ''; img.loading = 'lazy'; a.append(img); }
+            const content = document.createElement('div'); content.className = 'news-item-content';
+            const title = document.createElement('h3'); title.textContent = safeText(item.titulo, 140);
+            const meta = document.createElement('span'); meta.className = 'meta'; meta.textContent = (safeText(item.categoria, 40) || 'Notícias') + ' • ' + dateLabel(item.data);
+            content.append(title, meta); a.append(content); secondary.append(a);
+          });
+        }
+        if (grid) {
+          grid.replaceChildren(); grid.setAttribute('aria-busy', 'false');
+          items.forEach(item => {
+            const card = document.createElement('article'); card.className = 'news-card-portal';
+            const imageUrl = makeImage(item.imagem);
+            if (imageUrl) { const img = document.createElement('img'); img.className = 'news-image'; img.src = imageUrl; img.alt = ''; img.loading = 'lazy'; card.append(img); }
+            const body = document.createElement('div'); body.className = 'card-content';
+            const category = document.createElement('span'); category.className = 'card-category'; category.textContent = safeText(item.categoria, 40) || 'Notícias';
+            const title = document.createElement('h3'); title.textContent = safeText(item.titulo, 140);
+            const summary = document.createElement('p'); summary.textContent = safeText(item.resumo || item.texto, 220);
+            const meta = document.createElement('span'); meta.className = 'meta'; meta.textContent = dateLabel(item.data);
+            body.append(category, title, summary, meta); card.append(body); grid.append(card);
+          });
+        }
+        const count = document.getElementById('newsCount'); if (count) count.textContent = String(items.length);
+        const empty = document.getElementById('newsEmpty'); if (empty) empty.hidden = true;
+        if (notice) notice.hidden = true;
+        console.warn('[EECA] Notícias carregadas pelo fallback REST; o módulo principal não inicializou.');
+      } catch (error) {
+        console.error('[EECA fallback]', error);
+        if (notice) { notice.textContent = 'Não foi possível consultar as notícias: ' + (error.message || error); notice.hidden = false; }
+        if (headline) {
+          const title = headline.querySelector('h1'); const summary = headline.querySelector('p');
+          if (title) title.textContent = 'Falha ao carregar notícias';
+          if (summary) summary.textContent = 'O carregamento alternativo também falhou. Verifique a conexão com o Firebase.';
+        }
+        if (grid) { grid.replaceChildren(); grid.setAttribute('aria-busy', 'false'); }
+      }
+    }, 4000);
+  </script>
+
 </head>
 <body>
   <a class="skip-link" href="#conteudo">Pular para o conteúdo</a>
