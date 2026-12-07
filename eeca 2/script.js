@@ -1,6 +1,6 @@
 import { initializeApp } from 'https://www.gstatic.com/firebasejs/10.14.1/firebase-app.js';
 import { getAuth, onAuthStateChanged, signInAnonymously, signInWithEmailAndPassword, signOut, sendPasswordResetEmail } from 'https://www.gstatic.com/firebasejs/10.14.1/firebase-auth.js';
-import { getDatabase, ref, onValue, push, set, remove, serverTimestamp, query, limitToLast } from 'https://www.gstatic.com/firebasejs/10.14.1/firebase-database.js';
+import { getDatabase, ref, onValue, push, remove, serverTimestamp, query, limitToLast } from 'https://www.gstatic.com/firebasejs/10.14.1/firebase-database.js';
 import { getStorage, ref as storageRef, uploadBytes, getDownloadURL, deleteObject } from 'https://www.gstatic.com/firebasejs/10.14.1/firebase-storage.js';
 
 const firebaseConfig = Object.freeze({
@@ -18,15 +18,7 @@ const auth = getAuth(app);
 const db = getDatabase(app);
 const storage = getStorage(app);
 
-const state = { 
-  news: [], 
-  user: null, 
-  role: 'visitor', 
-  commentsStop: null, 
-  adminStops: [], 
-  authTransition: false 
-};
-
+const state = { news: [], user: null, role: 'visitor', commentsStop: null, adminStops: [], authTransition: false };
 const $ = (selector, root = document) => root.querySelector(selector);
 const $$ = (selector, root = document) => [...root.querySelectorAll(selector)];
 const ADMIN_ROLES = new Set(['admin', 'diretor']);
@@ -34,7 +26,6 @@ const MAX_IMAGE_BYTES = 5 * 1024 * 1024;
 const IMAGE_TYPES = new Set(['image/jpeg', 'image/png', 'image/webp']);
 
 // --- UTILITÁRIOS ---
-
 function toast(message, type = 'info') {
   const item = document.createElement('div');
   item.className = `toast ${type}`;
@@ -122,9 +113,7 @@ function showConnectionNotice(message) {
 }
 
 // --- INICIALIZAÇÃO DA INTERFACE ---
-
 function initializeShell() {
-  // Data no topo
   const dateEl = document.getElementById('currentDate');
   if (dateEl) {
     dateEl.textContent = new Intl.DateTimeFormat('pt-BR', { weekday: 'long', day: '2-digit', month: 'long', year: 'numeric' }).format(new Date());
@@ -133,9 +122,9 @@ function initializeShell() {
   const yearEl = $('#currentYear');
   if (yearEl) yearEl.textContent = new Date().getFullYear();
   
-  // Tema
   const savedTheme = localStorage.getItem('eeca-theme');
   if (savedTheme === 'dark' || (!savedTheme && matchMedia('(prefers-color-scheme: dark)').matches)) document.documentElement.dataset.theme = 'dark';
+  
   const themeToggle = $('#themeToggle');
   if (themeToggle) {
     themeToggle.textContent = document.documentElement.dataset.theme === 'dark' ? '☀' : '☾';
@@ -147,7 +136,6 @@ function initializeShell() {
     });
   }
 
-  // Menu Mobile
   const menuButton = $('#menuButton');
   if (menuButton) {
     menuButton.addEventListener('click', () => {
@@ -158,21 +146,17 @@ function initializeShell() {
     $$('#mobileNav a').forEach(link => link.addEventListener('click', () => { $('#mobileNav').hidden = true; menuButton.setAttribute('aria-expanded', 'false'); }));
   }
 
-  // Modais
   $$('[data-open]').forEach(button => button.addEventListener('click', () => openDialog(button.dataset.open)));
   $$('.dialog').forEach(dialog => {
     $('[data-close]', dialog)?.addEventListener('click', () => closeDialog(dialog));
     dialog.addEventListener('click', event => { if (event.target === dialog) closeDialog(dialog); });
   });
 
-  // Contador de texto
   $$('textarea[maxlength]').forEach(area => area.addEventListener('input', () => { const output = document.querySelector(`[data-count="${area.name}"]`); if (output) output.value = area.value.length; }));
 
-  // Busca
   const searchEl = $('#newsSearch');
   if (searchEl) searchEl.addEventListener('input', renderNews);
 
-  // Botões de autenticação
   const loginBtn = $('#loginButton');
   if (loginBtn) loginBtn.addEventListener('click', () => ADMIN_ROLES.has(state.role) ? openAdmin() : openDialog('loginDialog'));
   
@@ -182,7 +166,6 @@ function initializeShell() {
   const loginForm = $('#loginForm');
   if (loginForm) loginForm.addEventListener('submit', loginAdmin);
 
-  // Link "Esqueci a senha"
   const forgotBtn = $('#forgotPasswordBtn');
   if (forgotBtn) {
     forgotBtn.addEventListener('click', async () => {
@@ -197,18 +180,15 @@ function initializeShell() {
     });
   }
 
-  // Formulários públicos
   const feedbackForm = $('#feedbackForm');
   if (feedbackForm) feedbackForm.addEventListener('submit', submitFeedback);
   
   const radioForm = $('#radioForm');
   if (radioForm) radioForm.addEventListener('submit', submitRadioRequest);
 
-  // Formulário Admin
   const newsForm = $('#newsForm');
   if (newsForm) newsForm.addEventListener('submit', publishNews);
 
-  // Abas Admin
   $$('.admin-tabs [data-tab]').forEach(tab => tab.addEventListener('click', () => switchAdminTab(tab.dataset.tab)));
 }
 
@@ -221,7 +201,6 @@ function updateIdentity() {
 }
 
 // --- AUTENTICAÇÃO ---
-
 onAuthStateChanged(auth, async user => {
   state.user = user;
   state.role = 'visitor';
@@ -313,26 +292,46 @@ async function logoutAdmin() {
   toast('Sessão encerrada.', 'success');
 }
 
-// --- NOTÍCIAS (RENDERIZAÇÃO) ---
-
+// --- NOTÍCIAS (CARREGAMENTO E RENDERIZAÇÃO) ---
 function loadNews() {
+  // Timeout de segurança: Se o Firebase demorar mais de 8 segundos, mostra aviso
+  const timeoutId = setTimeout(() => {
+    if (state.news.length === 0) {
+      showConnectionNotice('O servidor está demorando para responder. Verifique sua conexão ou as regras do Firebase.');
+      $('#newsGrid').setAttribute('aria-busy', 'false');
+      const grid = $('#newsGrid');
+      if (grid) {
+        grid.replaceChildren();
+        const errorMsg = document.createElement('p');
+        errorMsg.className = 'muted';
+        errorMsg.style.gridColumn = '1 / -1';
+        errorMsg.textContent = 'Não foi possível carregar as notícias no momento.';
+        grid.append(errorMsg);
+      }
+    }
+  }, 8000);
+
   onValue(query(ref(db, 'noticias'), limitToLast(60)), snapshot => {
+    clearTimeout(timeoutId); // Firebase respondeu, cancela o aviso de erro
     const value = snapshot.val() || {};
     state.news = Object.entries(value).map(([id, item]) => ({ id, ...item })).sort((a, b) => timestamp(b.data) - timestamp(a.data));
+    
     const countEl = $('#newsCount');
     if (countEl) countEl.textContent = state.news.length;
     const grid = $('#newsGrid');
     if (grid) grid.setAttribute('aria-busy', 'false');
     const notice = $('#connectionNotice');
     if (notice) notice.hidden = true;
+    
     renderNews();
   }, error => {
+    clearTimeout(timeoutId);
     console.error('Falha ao carregar notícias.', error);
     state.news = [];
     const grid = $('#newsGrid');
     if (grid) grid.setAttribute('aria-busy', 'false');
     renderNews();
-    showConnectionNotice('O conteúdo ao vivo está indisponível. A configuração segura do Firebase precisa ser concluída.');
+    showConnectionNotice('Erro de conexão com o Firebase. Verifique as regras do banco de dados.');
   });
 }
 
@@ -479,33 +478,31 @@ function showNews(item) {
   if (state.commentsStop) state.commentsStop();
   const root = $('#newsDetail'); 
   if (!root) return;
-  root.replaceChildren();
   
-  const category = document.createElement('span'); category.className = 'chip'; category.textContent = normalizeText(item.categoria || 'Notícias', 40);
-  const title = document.createElement('h2'); title.id = 'newsDialogTitle'; title.textContent = normalizeText(item.titulo, 140);
-  const meta = document.createElement('p'); meta.className = 'news-detail-meta'; meta.textContent = `Publicado em ${formatDate(item.data, true)}`;
-  root.append(category, title, meta);
-  
-  const image = safeImageUrl(item.imagem);
-  if (image) { const img = document.createElement('img'); img.className = 'news-detail-image'; img.src = image; img.alt = ''; img.addEventListener('error', () => img.remove(), { once: true }); root.append(img); }
-  
-  const content = document.createElement('div'); content.className = 'news-content'; content.textContent = normalizeText(item.texto); root.append(content);
-  
-  if (ADMIN_ROLES.has(state.role)) {
-    const del = document.createElement('button'); del.className = 'small-button danger'; del.type = 'button'; del.textContent = 'Excluir notícia'; del.addEventListener('click', () => deleteNews(item)); root.append(del);
-  }
-  
-  root.append(createComments(item.id));
+  root.innerHTML = `
+    <div class="news-loading-skeleton" style="padding:20px; text-align:center;">
+      <span class="chip" style="display:inline-block; margin-bottom:15px;">${normalizeText(item.categoria || 'Notícias', 40)}</span>
+      <h2 style="margin-bottom:15px;">${normalizeText(item.titulo, 140)}</h2>
+      <p class="muted">Carregando conteúdo…</p>
+    </div>
+  `;
   openDialog('newsDialog');
-}
 
-// --- COMENTÁRIOS ---
-
-function createComments(newsId) {
-  const section = document.createElement('section'); section.className = 'comments';
-  const heading = document.createElement('h3'); heading.textContent = 'Comentários da comunidade';
-  const list = document.createElement('div'); list.className = 'comment-list'; list.textContent = 'Carregando…';
-  const form = document.createElement('form'); form.className = 'comment-form';
-  const nameLabel = document.createElement('label'); nameLabel.textContent = 'Nome'; const name = document.createElement('input'); name.name = 'nome'; name.maxLength = 80; name.placeholder = 'Opcional'; nameLabel.append(name);
-  const textLabel = document.createElement('label'); textLabel.textContent = 'Comentário'; const text = document.createElement('input'); text.name = 'texto'; text.required = true; text.minLength = 2; text.maxLength = 500; textLabel.append(text);
-  const submit = document.createElement('button'); submit.className = 'button button-prim
+  setTimeout(() => {
+    root.replaceChildren();
+    
+    const category = document.createElement('span'); category.className = 'chip'; category.textContent = normalizeText(item.categoria || 'Notícias', 40);
+    const title = document.createElement('h2'); title.id = 'newsDialogTitle'; title.textContent = normalizeText(item.titulo, 140);
+    const meta = document.createElement('p'); meta.className = 'news-detail-meta'; meta.textContent = `Publicado em ${formatDate(item.data, true)}`;
+    root.append(category, title, meta);
+    
+    const image = safeImageUrl(item.imagem);
+    if (image) { const img = document.createElement('img'); img.className = 'news-detail-image'; img.src = image; img.alt = ''; img.loading = 'lazy'; img.addEventListener('error', () => img.remove(), { once: true }); root.append(img); }
+    
+    const content = document.createElement('div'); content.className = 'news-content'; content.textContent = normalizeText(item.texto); root.append(content);
+    
+    if (ADMIN_ROLES.has(state.role)) {
+      const del = document.createElement('button'); del.className = 'small-button danger'; del.type = 'button'; del.textContent = 'Excluir notícia'; del.addEventListener('click', () => deleteNews(item)); root.append(del);
+    }
+    
+    root.append(
